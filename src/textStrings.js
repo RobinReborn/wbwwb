@@ -3,6 +3,12 @@
 ///////////////////////////////////
 
 const textStrings_EN = {
+  // HUD
+  you: 'YOU',
+  tunedOut: 'tuned out',
+  population: 'US population',
+  buzz: 'buzz',
+
   // Act 1
   niceHat: 'OOH NICE HAT',
   outtaHere: 'yeah git on outta here',
@@ -108,6 +114,12 @@ const textStrings_EN = {
 // Umlaut codes: Ä = \xC4, Ö = \xD6, Ü = \xDC, ä = \xE4, ö = \xF6, ü = \xFC, ß = \x
 
 const textStrings_DE = {
+  // HUD
+  you: 'DU',
+  tunedOut: 'abgeschaltet',
+  population: 'US-Bevölkerung',
+  buzz: 'Hype',
+
   // Act 1
   niceHat: 'Oh, h\xFCbscher Hut!',
   outtaHere: 'Ja, besser schnell weg hier.',
@@ -215,6 +227,12 @@ const textStrings_DE = {
 // by Ali FZL https://twitter.com/ali_fzl95
 
 const textStrings_FA = {
+  // HUD
+  you: 'شما',
+  tunedOut: 'تماشا نمی‌کنند',
+  population: 'جمعیت آمریکا',
+  buzz: 'توجه',
+
   // Act 1
   niceHat: '!به به! چه کلاه خفنی',
   outtaHere: '!برو گمشو بیرون',
@@ -316,6 +334,12 @@ const textStrings_FA = {
 // Brazilian Portuguese translation.
 // by Filipe Daineze https://github.com/fddaineze
 const textStrings_PT = {
+  // HUD
+  you: 'VOCÊ',
+  tunedOut: 'desligados',
+  population: 'população dos EUA',
+  buzz: 'atenção',
+
   // Act 1
   niceHat: 'OOH CHAPÉU MANEIRO',
   outtaHere: 'Isso, cai fora daqui',
@@ -419,6 +443,12 @@ const textStrings_PT = {
 };
 
 const textStrings_PT_BR = {
+  // HUD
+  you: 'VOCÊ',
+  tunedOut: 'desligados',
+  population: 'população dos EUA',
+  buzz: 'atenção',
+
   //I put that way because portuguese from Brazil (PT_BR) is a little different than portuguese from Portugal (PT_PT)
   // Act 1
   niceHat: 'OH BELO CHAPÉU',
@@ -523,6 +553,12 @@ const textStrings_PT_BR = {
 };
 
 const textStrings_ES = {
+  // HUD
+  you: 'TÚ',
+  tunedOut: 'desconectados',
+  population: 'población de EE. UU.',
+  buzz: 'revuelo',
+
   // Act 1
   niceHat: 'OOH QUE BUEN SOMBRERO',
   outtaHere: 'Vete de aquí',
@@ -627,6 +663,12 @@ const textStrings_ES = {
 };
 
 const textStrings_ZH_TW = {
+  // HUD
+  you: '你',
+  tunedOut: '沒在看',
+  population: '美國人口',
+  buzz: '話題',
+
   // Act 1
   niceHat: '嗯哼 很棒的帽子',
   outtaHere: '沒錯，掌握住那裡的失控',
@@ -729,6 +771,12 @@ const textStrings_ZH_TW = {
 };
 
 const textStrings_TR = {
+  // HUD
+  you: 'SEN',
+  tunedOut: 'izlemeyenler',
+  population: 'ABD nüfusu',
+  buzz: 'ilgi',
+
   // Act 1
   niceHat: 'VAY! NE GÜZEL ŞAPKA!',
   outtaHere: 'evet, çık git buradan',

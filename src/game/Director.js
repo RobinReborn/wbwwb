@@ -63,7 +63,11 @@ export function Director(scene) {
     self.chyron = '[NO CHYRON]';
     self.photoData = {};
     self.photoData.audience = 0;
+    self.photoData.viewersGained = 0;
     self.callback('takePhoto');
+
+    // Photos cost money
+    scene.economy?.chargePhoto();
   };
 
   // ANIM CONSTANTS
@@ -135,6 +139,7 @@ export function Director(scene) {
 
         // Watch the TV? Otherwise move, get out the way.
         if (watchTV) {
+          data.viewersGained++;
           p.x = self.tv.x;
           p.x -= flip * offset;
           p.y = self.tv.y + Math.random(); // tiny offset to avoid glitchy depth-sort
@@ -367,6 +372,9 @@ export function Director(scene) {
     // CALLBACK - HACK. WHATEVER.
     self.callback('cutToTV');
 
+    // Everyone who tuned in makes your network more buzzworthy
+    scene.economy?.addBuzz(self.photoData.viewersGained);
+
     // CALLBACK
     self.callback('zoomOut1');
   };
@@ -399,6 +407,9 @@ export function Director(scene) {
       y: Game.height / 2,
       scale: 1,
     });
+
+    // Get paid for your viewers
+    scene.economy?.payout();
 
     // CALLBACK
     self.callback('reset');

@@ -4,6 +4,8 @@ import { Scene } from '../core/Scene.js';
 import { Tween, Ease, BEAT, _s, makeSprite } from '../core/helpers.js';
 import { Camera } from '../game/Camera.js';
 import { Director } from '../game/Director.js';
+import { Economy } from '../game/Economy.js';
+import { Hud } from '../game/Hud.js';
 import { ScreenShake } from '../game/ScreenShake.js';
 import { ScreenZoomOut } from '../game/ScreenZoomOut.js';
 import { TV } from '../game/TV.js';
@@ -44,6 +46,11 @@ export function Scene_Game() {
   self.tv = new TV(self);
   self.world.addProp(self.tv);
 
+  // Money & viewers, shown on top of everything (and never in photos)
+  self.economy = new Economy();
+  self.hud = new Hud(self.economy);
+  Game.stage.addChild(self.hud.graphics);
+
   // Special effects!
   self.scale = 1;
   self.x = self.y = self.offX = self.offY = 0;
@@ -66,6 +73,9 @@ export function Scene_Game() {
     g.x = self.x + self.offX;
     g.y = self.y + self.offY;
     self.zoomer.fixLaptop(); // hack.
+    self.economy.update();
+    self.hud.update();
+    if (self.zoomer.started) self.hud.fadeOut();
 
     // TOTALLY A HACK
     let ratio = self.zoomer.timer / self.zoomer.fullTimer;
