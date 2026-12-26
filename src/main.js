@@ -43,6 +43,11 @@ if (isPersianEdition) {
 const params = new URLSearchParams(window.location.search);
 const debug = import.meta.env.DEV;
 
+// Development: code changes don't interrupt a game in progress
+if (import.meta.hot) {
+  import('./devReload.js').then(({ installDevReload }) => installDevReload(import.meta.hot));
+}
+
 Game.init({
   scenes,
   startScene: debug ? (params.get('scene') ?? undefined) : undefined,

@@ -14,6 +14,8 @@ Game.addToManifest({
   bg_park: 'sounds/bg_park.mp3',
 });
 
+// No longer part of the game's flow (it was skipped to get playing sooner),
+// but still reachable in development with ?scene=Quote.
 export function Scene_Quote() {
   const self = this;
   Scene.call(self);

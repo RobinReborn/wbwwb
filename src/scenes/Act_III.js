@@ -1,3 +1,4 @@
+import { setStoryWatchers } from '../game/Economy.js';
 import { Game } from '../core/Game.js';
 import { TAU } from '../core/helpers.js';
 import { textStrings } from '../textStrings.js';
@@ -27,6 +28,9 @@ for 20 seconds into "the real world".
 ******************************/
 
 export function Stage_Evil(self, HACK) {
+  // Rivals' stories: everyone is angry: no normal peeps left to tune in
+  setStoryWatchers(self, 0);
+
   // HACK - The happy one
   if (HACK) {
     self.world.addPeep(new HappyWeirdoPeep(self));
@@ -114,6 +118,9 @@ export function Stage_Evil(self, HACK) {
 }
 
 function Stage_Panic(self) {
+  // Rivals' stories: panic: no one is watching TV any more
+  setStoryWatchers(self, 0);
+
   // CREEPY & PANIC MUSIC
   const panic = Game.sounds.bg_panic;
   panic.loop(true);

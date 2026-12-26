@@ -71,7 +71,7 @@ export function Scene_Post_Post_Credits() {
     openLink(edition.links.support);
   });
   _addButton(710, 4, function () {
-    Game.sceneManager.gotoScene('Quote');
+    Game.sceneManager.gotoScene('Game');
   });
 
   // _addSocialButton

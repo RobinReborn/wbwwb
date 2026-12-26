@@ -1,3 +1,4 @@
+import { setStoryWatchers } from '../game/Economy.js';
 import { textStrings } from '../textStrings.js';
 import { HatPeep } from '../peeps/HatPeep.js';
 import { LoverPeep } from '../peeps/LoverPeep.js';
@@ -19,6 +20,9 @@ export function Stage_Start(self) {
 }
 
 export function Stage_Hat(self) {
+  // Rivals' stories: the hat guy: 3 circles & 3 squares tune in
+  setStoryWatchers(self, 6);
+
   // A Hat Guy
   const hat = new HatPeep(self);
   self.world.addPeep(hat);
@@ -62,6 +66,9 @@ export function Stage_Hat(self) {
 }
 
 function Stage_Lovers(self) {
+  // Rivals' stories: hats going out of fashion (the lovers draw no one)
+  setStoryWatchers(self, 2);
+
   // LOVERS
   const lover1 = new LoverPeep(self);
   lover1.setType('circle');

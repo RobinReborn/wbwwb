@@ -129,7 +129,7 @@ export function Scene_Preloader() {
       press: function () {
         Game.sounds.squeak.play();
         setTimeout(function () {
-          Game.sceneManager.gotoScene('Quote');
+          Game.sceneManager.gotoScene('Game'); // (the intro quote is skipped)
         }, 200);
       },
     });

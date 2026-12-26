@@ -76,3 +76,22 @@ body {
 #paused {
   cursor: pointer;
 }
+
+/* Development only: see src/devReload.js */
+#dev-reload-notice {
+  position: fixed;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  padding: 8px 14px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.85);
+  color: #fff;
+  font-size: 14px;
+  z-index: 10;
+}
+#dev-reload-notice button {
+  margin-left: 8px;
+  font: inherit;
+  cursor: pointer;
+}

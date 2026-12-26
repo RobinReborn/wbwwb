@@ -1,64 +1,70 @@
 /**************************************
 
 ECONOMY:
-The attention economy. You and rival networks compete for the
-viewers of a (slowly growing) country.
+The attention economy. You and three rival networks compete, on equal terms,
+for the viewers of a (slowly growing) country.
 
-- Every network has "buzz". Engaging broadcasts add buzz; buzz fades over time.
-- A network's slice of the population is its share of all the buzz,
-  where the people who aren't watching anything count as a slice too.
-- Every photo you take costs money. After each broadcast you get paid
-  for every million viewers you hold.
+It's turn-based: nothing changes between photos. Every photo you take is a turn,
+and every network plays it by the same rules:
+- everyone's buzz fades a little (yesterday's news) and the population grows,
+- every network pays for a photo,
+- a photo gains buzz for every peep it draws to the TV
+  (yours: whatever your broadcast draws; a rival's: the luck of its shot),
+- every network gets paid for every million viewers it holds.
+
+A network's slice of the population is its share of all the buzz,
+where the people who aren't watching anything count as a slice too.
 
 **************************************/
 
-import { FRAMERATE } from '../core/helpers.js';
-
 // The country
 export const STARTING_POPULATION = 335_893_238; // USA, give or take
-export const POPULATION_GROWTH_PER_SECOND = 5; // (sped up, so you can see it grow)
+export const POPULATION_GROWTH_PER_TURN = 250_000;
 
-// The attention economy
+// The attention economy (the same for every network)
 export const TUNED_OUT_BUZZ = 100; // the pull of "not watching anything"
-export const BUZZ_HALF_LIFE_SECONDS = 60; // how quickly a story is forgotten
-export const STARTING_RIVAL_BUZZ = 20;
-export const BUZZ_PER_WATCHER = 8; // each peep your broadcast draws to the TV
+export const BUZZ_KEPT_PER_TURN = 0.85; // so 15% of every network's buzz fades each turn
+export const BUZZ_PER_WATCHER = 8; // each peep a broadcast draws to the TV
 
-// The rivals get more sensational as time goes on: +25% buzz per minute
-export const RIVAL_ESCALATION_PER_MINUTE = 0.25;
-
-// Money
+// Money (the same for every network)
 export const STARTING_MONEY = 10;
 export const PHOTO_COST = 1;
 export const PAY_PER_MILLION_VIEWERS = 0.05;
 
+// How often a rival's photo lands the story that's going on in the park.
+// It then draws as many watchers as that story draws for you (see storyWatchers).
+export const RIVAL_STORY_CHANCE = 0.35;
+
 // The competition (all fictional)
 const RIVALS = [
-  { name: 'Daily Gasp', color: 0xe0a030, secondsBetween: [6, 10], buzzPerBroadcast: [1, 4] },
-  { name: 'Clickbait 24', color: 0x4fa3e0, secondsBetween: [8, 14], buzzPerBroadcast: [2, 6] },
-  { name: 'Outrage Network', color: 0xb070e0, secondsBetween: [10, 16], buzzPerBroadcast: [3, 8] },
+  { name: 'Daily Gasp', color: 0xe0a030 },
+  { name: 'Clickbait 24', color: 0x4fa3e0 },
+  { name: 'Outrage Network', color: 0xb070e0 },
 ];
 
-const DECAY_PER_TICK = 0.5 ** (1 / (BUZZ_HALF_LIFE_SECONDS * FRAMERATE));
-const randomBetween = ([min, max]) => min + Math.random() * (max - min);
+const makeNetwork = (props) => ({ buzz: 0, money: STARTING_MONEY, ...props });
 
 export class Economy {
-  money = STARTING_MONEY;
   population = STARTING_POPULATION;
-  ticks = 0;
+  turn = 0;
+
+  /**
+   * How many watchers the story currently going on in the park draws to the TV.
+   * Each stage of the game sets it (see setStoryWatchers), so rivals chase the
+   * same stories you do.
+   */
+  storyWatchers = 0;
 
   /** You first, then the rivals. */
   networks = [
-    { name: null, isPlayer: true, color: 0xffffff, buzz: 0 },
-    ...RIVALS.map((rival) => ({
-      ...rival,
-      isPlayer: false,
-      buzz: STARTING_RIVAL_BUZZ,
-      ticksUntilBroadcast: Math.round(randomBetween(rival.secondsBetween) * FRAMERATE),
-    })),
+    makeNetwork({ name: null, isPlayer: true, color: 0xffffff }),
+    ...RIVALS.map((rival) => makeNetwork({ ...rival, isPlayer: false })),
   ];
 
-  /** Listeners get (event, amount, network) for 'charge', 'buzz', 'payout' and 'rival'. */
+  /**
+   * Listeners get (event, amount, network) for
+   * 'charge', 'population', 'buzz' and 'payout'.
+   */
   #listeners = new Set();
 
   onChange(listener) {
@@ -73,24 +79,54 @@ export class Economy {
     return this.networks[0];
   }
 
-  /** Advance by one tick: the country grows, buzz fades, rivals broadcast. */
-  update() {
-    this.ticks++;
-    this.population += POPULATION_GROWTH_PER_SECOND / FRAMERATE;
+  get rivals() {
+    return this.networks.slice(1);
+  }
 
-    const minutes = this.ticks / FRAMERATE / 60;
-    const escalation = 1 + minutes * RIVAL_ESCALATION_PER_MINUTE;
+  /** Your money */
+  get money() {
+    return this.player.money;
+  }
 
-    for (const network of this.networks) {
-      network.buzz *= DECAY_PER_TICK;
-      if (network.isPlayer) continue;
-      if (--network.ticksUntilBroadcast <= 0) {
-        const buzz = randomBetween(network.buzzPerBroadcast) * escalation;
-        network.buzz += buzz;
-        network.ticksUntilBroadcast = Math.round(randomBetween(network.secondsBetween) * FRAMERATE);
-        this.#emit('rival', buzz, network);
-      }
+  /**
+   * You took a photo: that's a turn. The world moves on, and the rivals take
+   * their photos too. Your own buzz & pay come at the end of your broadcast
+   * (addBuzz & payout). Money may go negative: the show must go on.
+   */
+  takeTurn() {
+    this.turn++;
+
+    for (const network of this.networks) network.buzz *= BUZZ_KEPT_PER_TURN;
+    this.population += POPULATION_GROWTH_PER_TURN;
+    this.#emit('population', POPULATION_GROWTH_PER_TURN);
+
+    for (const network of this.networks) this.#charge(network);
+
+    // The rivals' photos, then their pay
+    for (const rival of this.rivals) {
+      const watchers = Math.random() < RIVAL_STORY_CHANCE ? this.storyWatchers : 0;
+      this.#addBuzz(rival, watchers);
     }
+    for (const rival of this.rivals) this.#payout(rival);
+  }
+
+  #charge(network) {
+    network.money -= PHOTO_COST;
+    this.#emit('charge', PHOTO_COST, network);
+  }
+
+  #addBuzz(network, watchers) {
+    if (watchers <= 0) return;
+    const buzz = watchers * BUZZ_PER_WATCHER;
+    network.buzz += buzz;
+    this.#emit('buzz', buzz, network);
+  }
+
+  #payout(network) {
+    const earnings = (this.viewersOf(network) / 1e6) * PAY_PER_MILLION_VIEWERS;
+    if (earnings < 0.005) return;
+    network.money += earnings;
+    this.#emit('payout', earnings, network);
   }
 
   /** The number of people watching a network (or, with no network, watching nothing). */
@@ -104,28 +140,21 @@ export class Economy {
     return this.viewersOf(this.player);
   }
 
-  /** Pay for a photo. Money may go negative: the show must go on. */
-  chargePhoto() {
-    this.money -= PHOTO_COST;
-    this.#emit('charge', PHOTO_COST, this.player);
-  }
-
   /** Your broadcast drew `watchers` peeps to the TV. */
   addBuzz(watchers) {
-    if (watchers <= 0) return;
-    const buzz = watchers * BUZZ_PER_WATCHER;
-    this.player.buzz += buzz;
-    this.#emit('buzz', buzz, this.player);
+    this.#addBuzz(this.player, watchers);
   }
 
   /** Get paid for the viewers you hold right now. */
   payout() {
-    const earnings = (this.viewers / 1e6) * PAY_PER_MILLION_VIEWERS;
-    if (earnings < 0.005) return;
-    this.money += earnings;
-    this.#emit('payout', earnings, this.player);
+    this.#payout(this.player);
   }
 }
+
+/** Called by each stage of the game: the size of the story now going on in the park. */
+export const setStoryWatchers = (scene, watchers) => {
+  if (scene.economy) scene.economy.storyWatchers = watchers;
+};
 
 export const formatMoney = (amount) => `${amount < 0 ? '-' : ''}$${Math.abs(amount).toFixed(2)}`;
 

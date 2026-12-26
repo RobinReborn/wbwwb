@@ -66,8 +66,8 @@ export function Director(scene) {
     self.photoData.viewersGained = 0;
     self.callback('takePhoto');
 
-    // Photos cost money
-    scene.economy?.chargePhoto();
+    // Every photo is a turn of the attention economy (and costs money)
+    scene.economy?.takeTurn();
   };
 
   // ANIM CONSTANTS

@@ -132,11 +132,15 @@ export const makeButton = (target, { over, out, press }) => {
   target.eventMode = 'static';
   target.onpointerover = () => over?.();
   target.onpointerout = () => out?.();
+  // Clicks on a button stop here, so they never also reach the stage
+  // (where, if the button changed scene, the next scene's camera would take a photo)
   target.onpointerdown = (e) => {
+    e.stopPropagation();
     if (e.pointerType === 'mouse') press?.();
     else over?.();
   };
   target.onpointerup = (e) => {
+    e.stopPropagation();
     if (e.pointerType !== 'mouse') press?.();
   };
 };

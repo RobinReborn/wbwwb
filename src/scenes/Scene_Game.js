@@ -73,8 +73,6 @@ export function Scene_Game() {
     g.x = self.x + self.offX;
     g.y = self.y + self.offY;
     self.zoomer.fixLaptop(); // hack.
-    self.economy.update();
-    self.hud.update();
     if (self.zoomer.started) self.hud.fadeOut();
 
     // TOTALLY A HACK
@@ -98,6 +96,15 @@ export function Scene_Game() {
 
   const blackout = makeSprite('blackout');
   Game.stage.addChild(blackout);
+
+  // Park ambience
+  const ambience = Game.sounds.bg_park;
+  ambience.loop(true);
+  if (!ambience.playing()) {
+    ambience.volume(0);
+    ambience.play();
+  }
+  ambience.fade(ambience.volume(), 1, 2000);
   Tween.get(blackout)
     .to({ alpha: 0 }, _s(BEAT), Ease.quadInOut)
     .call(function () {

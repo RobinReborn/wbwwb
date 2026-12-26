@@ -1,3 +1,4 @@
+import { setStoryWatchers } from '../game/Economy.js';
 import { textStrings } from '../textStrings.js';
 import { AngryPeep } from '../peeps/AngryPeep.js';
 import { CrazyPeep } from '../peeps/CrazyPeep.js';
@@ -20,6 +21,9 @@ ACT II: THE ESCALATION
 ******************************/
 
 export function Stage_Screamer(self) {
+  // Rivals' stories: the screamer: 1 circle tunes in
+  setStoryWatchers(self, 1);
+
   // The crazy one
   const crazy = new CrazyPeep(self);
   self.world.addPeep(crazy);
@@ -94,6 +98,9 @@ export function Stage_Screamer(self) {
 }
 
 function Stage_Nervous(self, HACK) {
+  // Rivals' stories: the nervous circle: 1 square tunes in
+  setStoryWatchers(self, 1);
+
   // Also, get rid of the lovers if they're still here.
   self.world.peeps
     .filter(function (peep) {
@@ -173,6 +180,9 @@ function Stage_Nervous(self, HACK) {
 }
 
 function Stage_Snobby(self, HACK) {
+  // Rivals' stories: the snob: 1 circle tunes in
+  setStoryWatchers(self, 1);
+
   // HACK - The snobby one
   if (HACK) {
     const snobby = new SnobbyPeep(self);
@@ -256,6 +266,9 @@ function Stage_Snobby(self, HACK) {
 }
 
 function Stage_Angry_Escalation(self, HACK) {
+  // Rivals' stories: shouting: 2 circles & 2 squares tune in
+  setStoryWatchers(self, 4);
+
   // HACK - ONE angry one
   if (HACK) {
     const angry = new AngryPeep(self, 'circle');

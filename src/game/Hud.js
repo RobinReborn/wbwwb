@@ -12,15 +12,16 @@ import { edition, textStrings } from '../textStrings.js';
 import { formatMillions, formatMoney } from './Economy.js';
 
 const PADDING = 10;
-const WIDTH = 270;
+const WIDTH = 332;
 const ROW_HEIGHT = 19;
 const ROWS_TOP = 58;
-const NAME_WIDTH = 118;
-const BAR_WIDTH = 80;
-const REFRESH_TICKS = 6; // redrawing text is costly, so not every tick
+const NAME_WIDTH = 124;
+const BAR_WIDTH = 56;
+const VIEWERS_RIGHT = 250; // right edge of the viewers column; money is right of that
 const COLORS = { text: '#FFFFFF', dim: '#B0B0B0', loss: '#FF6B6B', gain: '#7CFF8A' };
 
 const label = (key, fallback) => textStrings[key] ?? fallback;
+const hex = (color) => `#${color.toString(16).padStart(6, '0')}`;
 
 export function Hud(economy) {
   const self = this;
@@ -64,9 +65,11 @@ export function Hud(economy) {
         ? `★ ${label('you', 'YOU')}`
         : network.name;
     if (isPlayer) name.style.fontWeight = 'bold';
-    const viewers = text(13, fill, WIDTH - PADDING, y);
+    const viewers = text(13, fill, VIEWERS_RIGHT, y);
     viewers.anchor.x = 1;
-    return { network, viewers, y };
+    const money = network ? text(13, fill, WIDTH - PADDING, y) : null;
+    if (money) money.anchor.x = 1;
+    return { network, viewers, money, y };
   });
 
   const redraw = () => {
@@ -77,9 +80,13 @@ export function Hud(economy) {
     ).toLocaleString('en-US')}`;
 
     bars.clear();
-    for (const { network, viewers, y } of rowTexts) {
+    for (const { network, viewers, money, y } of rowTexts) {
       const count = economy.viewersOf(network);
       viewers.text = formatMillions(count);
+      if (money) {
+        money.text = formatMoney(network.money);
+        money.style.fill = network.money < 0 ? COLORS.loss : COLORS.text;
+      }
       const share = count / economy.population;
       const x = PADDING + NAME_WIDTH;
       bars.rect(x, y + 4, BAR_WIDTH, 9).fill({ color: 0xffffff, alpha: 0.12 });
@@ -90,8 +97,8 @@ export function Hud(economy) {
   };
 
   // A pop-up to the right of the panel, that floats up & fades out
-  const popUp = (message, color, y) => {
-    const t = makeText(message, font(20), {
+  const popUp = (message, color, y, size = 20) => {
+    const t = makeText(message, font(size), {
       fill: color,
       fontWeight: 'bold',
       stroke: { color: 0x000000, width: 4, join: 'round' },
@@ -117,23 +124,28 @@ export function Hud(economy) {
   economy.onChange((event, amount, network) => {
     redraw();
     const row = rowTexts.find((r) => r.network === network);
-    if (event === 'charge') {
-      popUp(`-${formatMoney(amount)}`, COLORS.loss, 2);
-    } else if (event === 'payout') {
-      popUp(`+${formatMoney(amount)}`, COLORS.gain, 2);
-      bounce(moneyText);
-    } else if (event === 'buzz') {
-      popUp(`+${amount} ${label('buzz', 'buzz')}`, COLORS.gain, row.y - 6);
-      bounce(row.viewers);
-    } else if (event === 'rival') {
-      bounce(row.viewers);
+    if (network?.isPlayer) {
+      if (event === 'charge') {
+        popUp(`-${formatMoney(amount)}`, COLORS.loss, 2);
+      } else if (event === 'payout') {
+        popUp(`+${formatMoney(amount)}`, COLORS.gain, 2);
+        bounce(moneyText);
+      } else if (event === 'buzz') {
+        popUp(`+${amount} ${label('buzz', 'buzz')}`, COLORS.gain, row.y - 6);
+        bounce(row.viewers);
+      }
+    } else if (network) {
+      // Rivals: just their stories & pay, next to their row
+      if (event === 'buzz') {
+        popUp(`+${amount} ${label('buzz', 'buzz')}`, hex(network.color), row.y - 1, 14);
+        bounce(row.viewers);
+      } else if (event === 'payout') {
+        bounce(row.money);
+      }
+    } else if (event === 'population') {
+      popUp(`+${amount.toLocaleString('en-US')}`, COLORS.dim, 32, 14);
     }
   });
-
-  let ticks = 0;
-  self.update = () => {
-    if (++ticks % REFRESH_TICKS === 0) redraw();
-  };
 
   // Fade away when the game zooms out to "the real world"
   let hidden = false;
