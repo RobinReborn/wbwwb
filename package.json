@@ -1,0 +1,32 @@
+{
+  "name": "we-become-what-we-behold",
+  "version": "2.0.0",
+  "description": "A game about news cycles, vicious cycles, infinite cycles.",
+  "private": true,
+  "type": "module",
+  "license": "CC0-1.0",
+  "engines": {
+    "node": ">=20.19"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "dependencies": {
+    "howler": "^2.2.4",
+    "pixi.js": "^8.24.0",
+    "stats.js": "^0.17.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.17.0",
+    "eslint-config-prettier": "^10.2.0",
+    "globals": "^17.15.1",
+    "prettier": "^3.10.3",
+    "vite": "^8.4.6"
+  }
+}

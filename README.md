@@ -6,6 +6,27 @@
 
 ---
 
+### Running it locally
+
+You need [Node.js](https://nodejs.org/) 20.19 or newer.
+
+```sh
+npm install
+npm run dev       # play at http://localhost:5173
+npm run build     # static build in dist/, ready to upload anywhere (e.g. itch.io)
+npm run preview   # serve the build
+npm run lint      # ESLint
+npm run format    # Prettier
+```
+
+**Language:** English by default. Add `?lang=` to the URL for another translation: `de`, `pt`, `pt-br`, `es`, `zh-tw`, `tr`, or `fa` for the Persian edition, which has its own art (`public/sprites/fa/`), font and layout.
+
+**Debugging (dev server only):** `?scene=Game` jumps straight to a scene (`Quote`, `Game`, `Credits`, `Post_Credits`, `Post_Post_Credits`, `Meta`), and `?stats` shows an FPS meter.
+
+**Code layout:** `src/` holds the game as ES modules (`core/` engine, `game/` world & camera, `peeps/`, `scenes/`, `textStrings.js` for translations). `public/` holds the sprites and sounds. It uses [PixiJS](https://pixijs.com/) v8 for graphics, [Howler.js](https://howlerjs.com/) for sound and [Vite](https://vite.dev/) to build.
+
+---
+
 ### Made with open culture, for open culture!
 
 I'm releasing all my code and art to the public domain, under the [Creative Commons Zero](http://creativecommons.org/publicdomain/zero/1.0/) un-license. Which means if you wanna remix this to make your own way-too-meta game, or use it in a presentation or classroom or whatever, you already have my permission!
