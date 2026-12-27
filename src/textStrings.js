@@ -14,6 +14,15 @@ const textStrings_EN = {
   yours: 'yours',
   buy: 'buy',
   need: 'need',
+  engagement: 'engagement',
+  quality: 'quality',
+  subscribers: 'subscribers',
+  steady: 'steady',
+  ideology: 'ideology',
+  polarization: 'polarization',
+  left: 'left',
+  right: 'right',
+  slant: 'your slant',
 
   // Act 1
   niceHat: 'OOH NICE HAT',
@@ -131,6 +140,15 @@ const textStrings_DE = {
   yours: 'deiner',
   buy: 'kaufen',
   need: 'benötigt',
+  engagement: 'Bindung',
+  quality: 'Qualität',
+  subscribers: 'Abonnenten',
+  steady: 'dauerhaft',
+  ideology: 'Ideologie',
+  polarization: 'Polarisierung',
+  left: 'links',
+  right: 'rechts',
+  slant: 'deine Ausrichtung',
 
   // Act 1
   niceHat: 'Oh, h\xFCbscher Hut!',
@@ -250,6 +268,15 @@ const textStrings_FA = {
   yours: 'مال شما',
   buy: 'خرید',
   need: 'نیاز به',
+  engagement: 'تعامل',
+  quality: 'کیفیت',
+  subscribers: 'مشترکان',
+  steady: 'پایدار',
+  ideology: 'ایدئولوژی',
+  polarization: 'قطبی‌شدن',
+  left: 'چپ',
+  right: 'راست',
+  slant: 'گرایش شما',
 
   // Act 1
   niceHat: '!به به! چه کلاه خفنی',
@@ -363,6 +390,15 @@ const textStrings_PT = {
   yours: 'seu',
   buy: 'comprar',
   need: 'precisa de',
+  engagement: 'envolvimento',
+  quality: 'qualidade',
+  subscribers: 'assinantes',
+  steady: 'constante',
+  ideology: 'ideologia',
+  polarization: 'polarização',
+  left: 'esquerda',
+  right: 'direita',
+  slant: 'a tua linha',
 
   // Act 1
   niceHat: 'OOH CHAPÉU MANEIRO',
@@ -478,6 +514,15 @@ const textStrings_PT_BR = {
   yours: 'seu',
   buy: 'comprar',
   need: 'precisa de',
+  engagement: 'engajamento',
+  quality: 'qualidade',
+  subscribers: 'assinantes',
+  steady: 'constante',
+  ideology: 'ideologia',
+  polarization: 'polarização',
+  left: 'esquerda',
+  right: 'direita',
+  slant: 'sua linha',
 
   //I put that way because portuguese from Brazil (PT_BR) is a little different than portuguese from Portugal (PT_PT)
   // Act 1
@@ -594,6 +639,15 @@ const textStrings_ES = {
   yours: 'tuyo',
   buy: 'comprar',
   need: 'necesitas',
+  engagement: 'participación',
+  quality: 'calidad',
+  subscribers: 'suscriptores',
+  steady: 'constante',
+  ideology: 'ideología',
+  polarization: 'polarización',
+  left: 'izquierda',
+  right: 'derecha',
+  slant: 'tu línea',
 
   // Act 1
   niceHat: 'OOH QUE BUEN SOMBRERO',
@@ -710,6 +764,15 @@ const textStrings_ZH_TW = {
   yours: '你的',
   buy: '購買',
   need: '需要',
+  engagement: '參與度',
+  quality: '品質',
+  subscribers: '訂閱者',
+  steady: '持續',
+  ideology: '意識形態',
+  polarization: '極化',
+  left: '左',
+  right: '右',
+  slant: '你的立場',
 
   // Act 1
   niceHat: '嗯哼 很棒的帽子',
@@ -824,6 +887,15 @@ const textStrings_TR = {
   yours: 'senin',
   buy: 'satın al',
   need: 'gerekli',
+  engagement: 'etkileşim',
+  quality: 'kalite',
+  subscribers: 'aboneler',
+  steady: 'kalıcı',
+  ideology: 'ideoloji',
+  polarization: 'kutuplaşma',
+  left: 'sol',
+  right: 'sağ',
+  slant: 'eğilimin',
 
   // Act 1
   niceHat: 'VAY! NE GÜZEL ŞAPKA!',
