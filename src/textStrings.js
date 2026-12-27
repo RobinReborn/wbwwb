@@ -8,6 +8,12 @@ const textStrings_EN = {
   tunedOut: 'tuned out',
   population: 'US population',
   buzz: 'buzz',
+  markets: 'markets',
+  market: 'market',
+  noCoverage: 'no coverage',
+  yours: 'yours',
+  buy: 'buy',
+  need: 'need',
 
   // Act 1
   niceHat: 'OOH NICE HAT',
@@ -119,6 +125,12 @@ const textStrings_DE = {
   tunedOut: 'abgeschaltet',
   population: 'US-Bevölkerung',
   buzz: 'Hype',
+  markets: 'Märkte',
+  market: 'Markt',
+  noCoverage: 'nicht erreicht',
+  yours: 'deiner',
+  buy: 'kaufen',
+  need: 'benötigt',
 
   // Act 1
   niceHat: 'Oh, h\xFCbscher Hut!',
@@ -232,6 +244,12 @@ const textStrings_FA = {
   tunedOut: 'تماشا نمی‌کنند',
   population: 'جمعیت آمریکا',
   buzz: 'توجه',
+  markets: 'بازارها',
+  market: 'بازار',
+  noCoverage: 'بدون پوشش',
+  yours: 'مال شما',
+  buy: 'خرید',
+  need: 'نیاز به',
 
   // Act 1
   niceHat: '!به به! چه کلاه خفنی',
@@ -339,6 +357,12 @@ const textStrings_PT = {
   tunedOut: 'desligados',
   population: 'população dos EUA',
   buzz: 'atenção',
+  markets: 'mercados',
+  market: 'mercado',
+  noCoverage: 'sem cobertura',
+  yours: 'seu',
+  buy: 'comprar',
+  need: 'precisa de',
 
   // Act 1
   niceHat: 'OOH CHAPÉU MANEIRO',
@@ -448,6 +472,12 @@ const textStrings_PT_BR = {
   tunedOut: 'desligados',
   population: 'população dos EUA',
   buzz: 'atenção',
+  markets: 'mercados',
+  market: 'mercado',
+  noCoverage: 'sem cobertura',
+  yours: 'seu',
+  buy: 'comprar',
+  need: 'precisa de',
 
   //I put that way because portuguese from Brazil (PT_BR) is a little different than portuguese from Portugal (PT_PT)
   // Act 1
@@ -558,6 +588,12 @@ const textStrings_ES = {
   tunedOut: 'desconectados',
   population: 'población de EE. UU.',
   buzz: 'revuelo',
+  markets: 'mercados',
+  market: 'mercado',
+  noCoverage: 'sin cobertura',
+  yours: 'tuyo',
+  buy: 'comprar',
+  need: 'necesitas',
 
   // Act 1
   niceHat: 'OOH QUE BUEN SOMBRERO',
@@ -668,6 +704,12 @@ const textStrings_ZH_TW = {
   tunedOut: '沒在看',
   population: '美國人口',
   buzz: '話題',
+  markets: '市場',
+  market: '市場',
+  noCoverage: '未覆蓋',
+  yours: '你的',
+  buy: '購買',
+  need: '需要',
 
   // Act 1
   niceHat: '嗯哼 很棒的帽子',
@@ -776,6 +818,12 @@ const textStrings_TR = {
   tunedOut: 'izlemeyenler',
   population: 'ABD nüfusu',
   buzz: 'ilgi',
+  markets: 'pazarlar',
+  market: 'pazar',
+  noCoverage: 'kapsam dışı',
+  yours: 'senin',
+  buy: 'satın al',
+  need: 'gerekli',
 
   // Act 1
   niceHat: 'VAY! NE GÜZEL ŞAPKA!',
