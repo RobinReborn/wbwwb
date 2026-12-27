@@ -12,6 +12,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
+    "simulate": "node simulator/simulate.js",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
