@@ -142,17 +142,62 @@ window.addEventListener('blur', () => {
   modalShade.style.display = 'block';
   pausedOverlay.style.display = 'block';
   Game.paused = true;
-  Howler.mute(true);
+  updateSound();
 });
 
 const unpause = () => {
   modalShade.style.display = 'none';
   pausedOverlay.style.display = 'none';
   Game.paused = false;
-  Howler.mute(false);
+  updateSound();
 };
 modalShade.addEventListener('click', unpause);
 pausedOverlay.addEventListener('click', unpause);
+
+// MUTE
+// A button in the corner (and the M key) mutes the game. It's remembered
+// between visits, and pausing & unpausing leave it alone.
+
+const MUTE_KEY = 'wbwwb-muted';
+const muteButton = document.getElementById('mute');
+
+const remembered = () => {
+  try {
+    return localStorage.getItem(MUTE_KEY) === '1';
+  } catch {
+    return false; // (storage can be blocked, e.g. in some embeds)
+  }
+};
+Game.muted = remembered();
+
+function updateSound() {
+  Howler.mute(Game.muted || Game.paused);
+  muteButton.setAttribute('aria-pressed', String(Game.muted));
+  const action = Game.muted ? 'unmute' : 'mute';
+  muteButton.setAttribute('aria-label', action);
+  muteButton.title = `${action} (M)`;
+}
+
+Game.setMuted = (muted) => {
+  Game.muted = muted;
+  try {
+    localStorage.setItem(MUTE_KEY, muted ? '1' : '0');
+  } catch {
+    // not remembered, then
+  }
+  updateSound();
+};
+
+muteButton.addEventListener('click', () => {
+  Game.setMuted(!Game.muted);
+  muteButton.blur(); // (so a later space or enter doesn't toggle it again)
+});
+window.addEventListener('keydown', (event) => {
+  if (event.key.toLowerCase() !== 'm' || event.repeat) return;
+  if (event.ctrlKey || event.metaKey || event.altKey) return;
+  Game.setMuted(!Game.muted);
+});
+updateSound();
 
 // LOADING, and ADDING TO MANIFEST.
 
