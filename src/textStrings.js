@@ -23,6 +23,7 @@ const textStrings_EN = {
   left: 'left',
   right: 'right',
   slant: 'your slant',
+  hudHint: 'hover over anything here for details · click a market to buy it · ◀ ▶ lean your news',
 
   // Act 1
   niceHat: 'OOH NICE HAT',
@@ -149,6 +150,8 @@ const textStrings_DE = {
   left: 'links',
   right: 'rechts',
   slant: 'deine Ausrichtung',
+  hudHint:
+    'für Details mit der Maus darüberfahren · Markt anklicken, um ihn zu kaufen · ◀ ▶ Ausrichtung ändern',
 
   // Act 1
   niceHat: 'Oh, h\xFCbscher Hut!',
@@ -277,6 +280,8 @@ const textStrings_FA = {
   left: 'چپ',
   right: 'راست',
   slant: 'گرایش شما',
+  hudHint:
+    'برای جزئیات، نشانگر را روی هر چیزی ببرید · برای خرید بازار روی آن کلیک کنید · ◀ ▶ تغییر گرایش',
 
   // Act 1
   niceHat: '!به به! چه کلاه خفنی',
@@ -399,6 +404,8 @@ const textStrings_PT = {
   left: 'esquerda',
   right: 'direita',
   slant: 'a tua linha',
+  hudHint:
+    'passa o rato por cima para ver detalhes · clica num mercado para o comprar · ◀ ▶ muda a tua linha',
 
   // Act 1
   niceHat: 'OOH CHAPÉU MANEIRO',
@@ -523,6 +530,8 @@ const textStrings_PT_BR = {
   left: 'esquerda',
   right: 'direita',
   slant: 'sua linha',
+  hudHint:
+    'passe o mouse por cima para ver detalhes · clique num mercado para comprá-lo · ◀ ▶ mude sua linha',
 
   //I put that way because portuguese from Brazil (PT_BR) is a little different than portuguese from Portugal (PT_PT)
   // Act 1
@@ -648,6 +657,8 @@ const textStrings_ES = {
   left: 'izquierda',
   right: 'derecha',
   slant: 'tu línea',
+  hudHint:
+    'pasa el ratón por encima para ver detalles · haz clic en un mercado para comprarlo · ◀ ▶ cambia tu línea',
 
   // Act 1
   niceHat: 'OOH QUE BUEN SOMBRERO',
@@ -773,6 +784,7 @@ const textStrings_ZH_TW = {
   left: '左',
   right: '右',
   slant: '你的立場',
+  hudHint: '將滑鼠移到任何項目上查看詳情 · 點擊市場即可購買 · ◀ ▶ 調整你的立場',
 
   // Act 1
   niceHat: '嗯哼 很棒的帽子',
@@ -896,6 +908,8 @@ const textStrings_TR = {
   left: 'sol',
   right: 'sağ',
   slant: 'eğilimin',
+  hudHint:
+    'ayrıntılar için fareyle üzerine gel · satın almak için bir pazara tıkla · ◀ ▶ eğilimini değiştir',
 
   // Act 1
   niceHat: 'VAY! NE GÜZEL ŞAPKA!',

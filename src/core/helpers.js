@@ -130,6 +130,7 @@ export const setPointerHandlers = (stage, { move, press, touch, release } = {}) 
  */
 export const makeButton = (target, { over, out, press }) => {
   target.eventMode = 'static';
+  target.cursor = 'pointer';
   target.onpointerover = () => over?.();
   target.onpointerout = () => out?.();
   // Clicks on a button stop here, so they never also reach the stage

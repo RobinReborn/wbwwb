@@ -3,7 +3,6 @@ import { Game } from '../core/Game.js';
 import { Scene } from '../core/Scene.js';
 import { Tween, Ease, BEAT, _s, makeSprite, makeText } from '../core/helpers.js';
 import { textStrings, edition, isPersianEdition } from '../textStrings.js';
-import { Cursor } from '../misc/Cursor.js';
 
 Game.addToManifest({
   blackout: 'sprites/quote/quote0001.png',
@@ -97,13 +96,6 @@ export function Scene_Quote() {
   text.addChild(q2);
   text.addChild(q3);
   text.addChild(q4);
-
-  // CURSOR (the canvas hides the system mouse pointer)
-  const cursor = new Cursor(self);
-  Game.stage.addChild(cursor.graphics);
-  self.update = function () {
-    cursor.update(false);
-  };
 
   // TWEEN ANIM
   Tween.get(q2)

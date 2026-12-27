@@ -1,7 +1,9 @@
 /**************************************
 
 GAME SINGLETON:
-Handles the DOM, load, init, update & render loops
+Handles the DOM, load, init, update & render loops.
+There are two canvases: the game itself, and above it a strip for the HUD
+(the information panel), so the panel never covers the picture.
 
 **************************************/
 
@@ -15,11 +17,14 @@ export const Game = {
   // PROPERTIES
   width: 960,
   height: 540,
+  hudHeight: 176,
   stats: null,
   paused: false,
 
   renderer: null,
   stage: null,
+  hudRenderer: null,
+  hudStage: null,
   scene: null,
   sceneManager: null,
 
@@ -45,6 +50,18 @@ Game.init = async ({ scenes, startScene, showStats = false }) => {
   Game.stage = new Container();
   Game.stage.eventMode = 'static';
   Game.stage.hitArea = Game.renderer.screen;
+
+  // The HUD's own canvas, above the game's
+  Game.hudRenderer = await autoDetectRenderer({
+    width: Game.width,
+    height: Game.hudHeight,
+    preference: 'webgl',
+    background: '#161616',
+  });
+  document.querySelector('#hud').appendChild(Game.hudRenderer.canvas);
+  Game.hudStage = new Container();
+  Game.hudStage.eventMode = 'static';
+  Game.hudStage.hitArea = Game.hudRenderer.screen;
 
   // Mr Doob Stats
   if (showStats) {
@@ -85,7 +102,10 @@ Game.update = () => {
 
 Game.animate = () => {
   Game.stats?.begin();
-  if (!Game.paused) Game.renderer.render(Game.stage);
+  if (!Game.paused) {
+    Game.renderer.render(Game.stage);
+    Game.hudRenderer.render(Game.hudStage);
+  }
   Game.stats?.end();
 };
 

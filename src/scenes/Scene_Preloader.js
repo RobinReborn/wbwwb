@@ -10,7 +10,6 @@ import {
   makeButton,
 } from '../core/helpers.js';
 import { textStrings, edition, isPersianEdition } from '../textStrings.js';
-import { Cursor } from '../misc/Cursor.js';
 
 Game.addToManifest(
   {
@@ -86,10 +85,6 @@ export function Scene_Preloader() {
   warningText.y = 422;
   Game.stage.addChild(warningText);
 
-  // CURSOR
-  const cursor = new Cursor(self);
-  Game.stage.addChild(cursor.graphics);
-
   // Update!
   self.update = function () {
     // RECURSIVE SCREEN
@@ -102,9 +97,6 @@ export function Scene_Preloader() {
     const gotoScale = bar.currentFrame == 2 ? 1.02 : 1.0;
     scale = scale * barEase + gotoScale * (1 - barEase);
     bar.scale.x = bar.scale.y = scale;
-
-    // Ya
-    cursor.update(bar.currentFrame == 2);
   };
 
   Game.loadAssets({

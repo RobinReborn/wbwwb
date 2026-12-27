@@ -22,19 +22,28 @@ body {
   font-family: 'Poppins', 'Cairo', sans-serif;
   margin: 0;
   background: #222;
-  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+/* The HUD strip, then the game, stacked */
+#game {
+  display: flex;
+  flex-direction: column;
+}
+#hud {
+  width: 960px;
+  height: 176px;
+  background: #161616;
 }
 #stage {
   background: #000;
   width: 960px;
   height: 540px;
-  position: absolute;
-  margin: auto;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  cursor: none;
+}
+#hud canvas,
+#stage canvas {
+  display: block;
 }
 .overlay {
   display: none;
@@ -46,7 +55,7 @@ body {
   width: 500px;
   height: 170px;
 
-  position: absolute;
+  position: fixed;
   margin: auto;
   top: 0;
   left: 0;
@@ -63,14 +72,8 @@ body {
 #modal_shade {
   display: none;
   background: rgba(0, 0, 0, 0.8);
-  width: 960px;
-  height: 540px;
-  position: absolute;
-  margin: auto;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  position: fixed;
+  inset: 0;
   cursor: pointer;
 }
 #paused {

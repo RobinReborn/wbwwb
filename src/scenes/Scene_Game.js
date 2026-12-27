@@ -46,10 +46,9 @@ export function Scene_Game() {
   self.tv = new TV(self);
   self.world.addProp(self.tv);
 
-  // Money & viewers, shown on top of everything (and never in photos)
+  // Money, viewers & ideology, in the HUD strip above the game (so never in photos)
   self.economy = new Economy();
   self.hud = new Hud(self.economy);
-  Game.stage.addChild(self.hud.graphics);
 
   // Special effects!
   self.scale = 1;

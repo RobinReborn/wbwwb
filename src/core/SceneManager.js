@@ -25,6 +25,7 @@ export class SceneManager {
 
     // Old scene
     Game.stage.removeChildren();
+    Game.hudStage.removeChildren();
     Game.scene?.kill();
 
     // New scene

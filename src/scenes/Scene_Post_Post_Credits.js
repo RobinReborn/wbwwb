@@ -3,7 +3,6 @@ import { Game } from '../core/Game.js';
 import { Scene } from '../core/Scene.js';
 import { Tween, BEAT, _s, makeSprite, makeMovieClip, makeButton } from '../core/helpers.js';
 import { SHARE_TEXT, SHARE_URL, openLink } from '../config.js';
-import { Cursor } from '../misc/Cursor.js';
 import { edition, isPersianEdition } from '../textStrings.js';
 
 Game.addToManifest({
@@ -29,7 +28,6 @@ export function Scene_Post_Post_Credits() {
   cont.addChild(makeSprite('logo'));
 
   // _addButton
-  let isHovering = false;
   const _addButton = function (x, labelFrame, callback) {
     const button = new Container();
     button.x = x;
@@ -48,17 +46,14 @@ export function Scene_Post_Post_Credits() {
     // INTERACTIVITY!
     makeButton(button, {
       over: function () {
-        isHovering = true;
         bg.gotoAndStop(1);
         Tween.get(button.scale).to({ x: 1.05, y: 1.05 }, _s(0.2));
       },
       out: function () {
-        isHovering = false;
         bg.gotoAndStop(0);
         Tween.get(button.scale).to({ x: 1, y: 1 }, _s(0.2));
       },
       press: function () {
-        isHovering = false;
         Game.sounds.squeak.play();
         callback();
       },
@@ -85,15 +80,12 @@ export function Scene_Post_Post_Credits() {
     // INTERACTIVITY!
     makeButton(button, {
       over: function () {
-        isHovering = true;
         Tween.get(button.scale).to({ x: 1.2, y: 1.2 }, _s(0.2));
       },
       out: function () {
-        isHovering = false;
         Tween.get(button.scale).to({ x: 1, y: 1 }, _s(0.2));
       },
       press: function () {
-        isHovering = false;
         Game.sounds.squeak.play();
         callback();
       },
@@ -112,23 +104,10 @@ export function Scene_Post_Post_Credits() {
     openLink(href);
   });
 
-  // CURSOR
-  const cursor = new Cursor(self);
-  const g = cursor.graphics;
-  cont.addChild(g);
-  g.scale.x = g.scale.y = 0.5;
-  g.x = Game.width / 2;
-  g.y = Game.height / 2;
-
   // TWEEN ANIM
   Tween.get(cont)
     .wait(_s(BEAT * 2))
     .call(function () {
       cont.visible = true;
     });
-
-  // Update!
-  self.update = function () {
-    cursor.update(isHovering);
-  };
 }
