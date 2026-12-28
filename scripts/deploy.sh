@@ -43,6 +43,8 @@ fi
 echo "Uploading to $SERVER_HOST:$SERVER_PATH..."
 ssh "$SERVER_HOST" "mkdir -p '$SERVER_PATH'"
 # --delete-after: old files go only once the new ones are all in place
-rsync -az --delete-after --chmod=D755,F644 dist/ "$SERVER_HOST:$SERVER_PATH/"
+# (macOS's own rsync is too old for --chmod, so permissions are set after)
+rsync -az --delete-after dist/ "$SERVER_HOST:$SERVER_PATH/"
+ssh "$SERVER_HOST" "chmod -R u=rwX,go=rX '$SERVER_PATH'"
 
 echo "Deployed $COMMIT. $SITE_URL"
