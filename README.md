@@ -38,6 +38,8 @@ npm run simulate -- --list                             # presets & building bloc
 
 A strategy is how often your photos land the story (`aim`), what you buy (`spend`), how you lean your news (`slant`) and which groups you cast as victims or aggressors (`frame`). Presets and building blocks are in `simulator/strategies.js`. Win rates, ranks and money come with 95% confidence margins: if two strategies' ranges overlap, run more games (`-r`) before trusting the difference.
 
+**Deploying:** `scripts/deploy.sh` builds the game and copies it to the production server, where nginx serves it as static files at https://game.humorforeverybody.com/ (the server, path and URL can be overridden with environment variables: see the script). It refuses to run with uncommitted changes. `scripts/deploy.sh --nginx` also installs the site's nginx config from `deploy/nginx/wbwwb.conf`; that's only needed the first time, or after changing it (then re-run `certbot --nginx -d game.humorforeverybody.com` on the server, since certbot adds HTTPS to the installed copy).
+
 ---
 
 ### Made with open culture, for open culture!
