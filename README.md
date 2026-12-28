@@ -26,17 +26,17 @@ npm run format    # Prettier
 
 **Code layout:** `src/` holds the game as ES modules (`core/` engine, `game/` world & camera, `peeps/`, `scenes/`, `textStrings.js` for translations). `public/` holds the sprites and sounds. It uses [PixiJS](https://pixijs.com/) v8 for graphics, [Howler.js](https://howlerjs.com/) for sound and [Vite](https://vite.dev/) to build.
 
-**Strategy simulator:** `simulator/` plays the game's economy (markets, investments, ideologies and the rival networks) with a scripted player, without graphics, many games at once on every CPU core. It runs the real `src/game/Economy.js`, so it's a quick way to see what a rule or constant change does to the balance.
+**Strategy simulator:** `simulator/` plays the game's economy (investments, ideologies, coloured groups and the rival networks) with a scripted player, without graphics, many games at once on every CPU core. It runs the real `src/game/Economy.js`, so it's a quick way to see what a rule or constant change does to the balance.
 
 ```sh
 npm run simulate                                       # every preset: 40 games of 200 turns each
 npm run simulate -- mirror greedy -r 100               # just these, 100 games each
-npm run simulate -- "aim=0.5,spend=quality,slant=-0.3" # your own mix
+npm run simulate -- "aim=0.5,spend=quality,frame=scapegoat" # your own mix
 npm run simulate -- greedy --trace                     # one game, turn by turn
 npm run simulate -- --list                             # presets & building blocks (--help for options)
 ```
 
-A strategy is how often your photos land the story (`aim`), what you buy (`spend`) and how you lean your news (`slant`). Presets and building blocks are in `simulator/strategies.js`. Win rates, ranks and money come with 95% confidence margins: if two strategies' ranges overlap, run more games (`-r`) before trusting the difference.
+A strategy is how often your photos land the story (`aim`), what you buy (`spend`), how you lean your news (`slant`) and which groups you cast as victims or aggressors (`frame`). Presets and building blocks are in `simulator/strategies.js`. Win rates, ranks and money come with 95% confidence margins: if two strategies' ranges overlap, run more games (`-r`) before trusting the difference.
 
 ---
 

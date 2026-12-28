@@ -3,8 +3,10 @@
 HUD:
 The information panel, in its own strip above the game (see Game.hudStage),
 in three columns:
-- you: money, subscribers, population, markets & investments,
-- every network's slice of the viewers,
+- you: money, subscribers, population, who you cast as victims & aggressors,
+  and investments,
+- every network's slice of the viewers (and how it casts each group), then
+  how the news, all told, casts each group,
 - what the country believes, and your slant.
 A line along the bottom describes whatever's under the mouse, and pop-ups
 show changes as they happen.
@@ -17,21 +19,24 @@ import { Tween, Ease, _s, makeText, makeButton } from '../core/helpers.js';
 import { edition, textStrings } from '../textStrings.js';
 import {
   ENGAGEMENT_PULL_PER_LEVEL,
-  MARKET_PRICE,
   MAX_SUBSCRIBER_SHARE,
   SUBSCRIBERS_PER_QUALITY_LEVEL,
   formatMillions,
   formatMoney,
 } from './Economy.js';
 import { leftRight, shiftSlant } from './Ideology.js';
+import { GROUPS, shiftFraming } from './Groups.js';
 
 const COLORS = { text: '#FFFFFF', dim: '#A8A8A8', loss: '#FF6B6B', gain: '#7CFF8A' };
 
 // Column 1: you
 const YOU_X = 14;
 const YOU_WIDTH = 246;
-const MARKETS_TOP = 58;
-const STRIP_X = YOU_X + 92; // where the strip of markets starts
+const FRAMING_TOP = 54; // a cell per group: ◀ more aggressor, ▶ more victim
+const FRAMING_HEIGHT = 26;
+const CELL_GAP = 4;
+const CELL_WIDTH = (YOU_WIDTH - CELL_GAP * (GROUPS.length - 1)) / GROUPS.length;
+const ARROW_WIDTH = 17;
 const INVEST_TOP = 86; // the engagement & quality buttons, one above the other
 const INVEST_HEIGHT = 20;
 
@@ -39,12 +44,16 @@ const INVEST_HEIGHT = 20;
 const ROWS_X = 290;
 const ROWS_TOP = 10;
 const ROW_HEIGHT = 19;
-const BAR_X = ROWS_X + 122;
-const BAR_WIDTH = 56;
-const VIEWERS_RIGHT = BAR_X + BAR_WIDTH + 64;
-const LEVELS_X = VIEWERS_RIGHT + 10;
-const MONEY_RIGHT = LEVELS_X + 118;
+const BAR_X = ROWS_X + 114;
+const BAR_WIDTH = 40;
+const VIEWERS_RIGHT = BAR_X + BAR_WIDTH + 50;
+const FRAME_X = VIEWERS_RIGHT + 10; // how the network casts each group: a little bar each
+const FRAME_BAR = 8;
+const LEVELS_X = FRAME_X + GROUPS.length * (FRAME_BAR + 2) + 8;
+const MONEY_RIGHT = LEVELS_X + 112;
 const POP_UP_X = MONEY_RIGHT + 10; // where the networks' pop-ups appear
+const ROWS_WIDTH = 436;
+const PORTRAYALS_TOP = 113; // how the news, all told, casts each group
 
 // Column 3: ideology
 const IDEOLOGY_X = 742;
@@ -58,6 +67,14 @@ const IDEOLOGY_BINS = 30;
 const INFO_Y = 150;
 
 const label = (key, fallback) => textStrings[key] ?? fallback;
+const groupName = (g) => label(`group_${GROUPS[g].name}`, GROUPS[g].name);
+// A portrayal, in words: "victim +0.40", "aggressor -0.60" or "neutral"
+const castName = (f) =>
+  Math.abs(f) < 0.05
+    ? label('neutral', 'neutral')
+    : `${f > 0 ? label('victim', 'victim') : label('aggressor', 'aggressor')} ${f > 0 ? '+' : ''}${f.toFixed(2)}`;
+const VICTIM_COLOR = 0x7cff8a;
+const AGGRESSOR_COLOR = 0xff6b6b;
 const hex = (color) => `#${color.toString(16).padStart(6, '0')}`;
 const percent = (share) => `${Math.round(share * 100)}%`;
 const slantName = (slant) => `${slant >= 0 ? '+' : ''}${slant.toFixed(2)}`;
@@ -102,7 +119,7 @@ export function Hud(economy) {
   const info = text(13, COLORS.dim, YOU_X, INFO_Y + 2);
   const hint = label(
     'hudHint',
-    'hover over anything here for details · click a market to buy it · ◀ ▶ lean your news',
+    'hover over anything here for details · ◀ ▶ cast a group as aggressor or victim · lean your news',
   );
   let describe = null; // what's under the mouse: a function giving { message, color }
   const hover = (describer) => {
@@ -112,6 +129,12 @@ export function Hud(economy) {
   const unhover = (describer) => {
     if (describe === describer) describe = null;
     redraw();
+  };
+  // Something that describes itself when hovered, but isn't clickable
+  const hoverable = (target, describer) => {
+    target.eventMode = 'static';
+    target.onpointerover = () => hover(describer);
+    target.onpointerout = () => unhover(describer);
   };
   const drawInfo = () => {
     const { message, color } = describe?.() ?? { message: hint, color: COLORS.dim };
@@ -150,55 +173,76 @@ export function Hud(economy) {
   const subscribersText = text(13, COLORS.dim, YOU_X + YOU_WIDTH, 12, 1);
   const populationText = text(13, COLORS.dim, YOU_X, 36);
 
-  // Markets: how many you have, and a strip of all of them, sized by population.
-  // Yours are filled in; a coloured dot under a market marks each rival there.
-  const marketsText = text(13, COLORS.dim, YOU_X, MARKETS_TOP - 3);
-  const describeMarket = (market) => () => {
+  // Framing: a cell per group, with how you cast it (a gauge from aggressor,
+  // on the left, to victim, on the right) and arrows to recast it.
+  const describeFraming = (g, direction) => () => {
     const player = economy.player;
-    const name = `${label('market', 'market')} ${market.index + 1}: ${formatMillions(market.population)}`;
-    if (player.markets.has(market.index))
-      return { message: `${name} · ${label('yours', 'yours')}` };
-    const rivals = economy.rivals.filter((r) => r.markets.has(market.index)).map((r) => r.name);
-    const there = rivals.length ? ` (${rivals.join(', ')})` : '';
-    const price = formatMoney(MARKET_PRICE);
-    return economy.canBuyMarket(player, market.index)
-      ? { message: `${name}${there} · ${label('buy', 'buy')} ${price}`, color: COLORS.gain }
-      : { message: `${name}${there} · ${label('need', 'need')} ${price}`, color: COLORS.loss };
+    const now = player.framing[g];
+    const after = shiftFraming([...player.framing], g, direction)[g];
+    const people = percent(economy.groupShares[g]);
+    const yours = percent(economy.audienceMixOf(player)[g]);
+    return {
+      message:
+        `${groupName(g)} ${people} · ${label('viewers', 'viewers')} ${yours} · ` +
+        `${label('youCast', 'you cast them as')}: ${castName(now)} → ${castName(after)}`,
+      color: direction > 0 ? COLORS.gain : COLORS.loss,
+    };
   };
-  const marketCells = economy.markets.map((market) => {
-    const cell = new Graphics();
-    g.addChild(cell);
-    const describer = describeMarket(market);
-    makeButton(cell, {
-      over: () => hover(describer),
-      out: () => unhover(describer),
-      press: () => {
-        if (!economy.buyMarket(economy.player, market.index)) bounce(marketsText);
-      },
+  const framingCells = GROUPS.map((_, g) => {
+    const cell = new Container();
+    cell.x = YOU_X + g * (CELL_WIDTH + CELL_GAP);
+    cell.y = FRAMING_TOP;
+    const background = new Graphics();
+    const gauge = new Graphics();
+    cell.addChild(background, gauge);
+    const arrows = [-1, 1].map((direction) => {
+      const button = new Container();
+      const highlight = new Graphics();
+      button.addChild(highlight);
+      button.x = direction < 0 ? 0 : CELL_WIDTH - ARROW_WIDTH;
+      button.hitArea = new Rectangle(0, 0, ARROW_WIDTH, FRAMING_HEIGHT);
+      const arrow = makeText(direction < 0 ? '◀' : '▶', font(10), { fill: COLORS.text });
+      arrow.anchor.set(0.5);
+      arrow.x = ARROW_WIDTH / 2;
+      arrow.y = FRAMING_HEIGHT / 2;
+      button.addChild(arrow);
+      cell.addChild(button);
+      const describer = describeFraming(g, direction);
+      makeButton(button, {
+        over: () => hover(describer),
+        out: () => unhover(describer),
+        press: () => economy.shiftFraming(economy.player, g, direction),
+      });
+      return { direction, highlight, describer };
     });
-    return { market, cell, describer };
+    return { g, cell, background, gauge, arrows };
   });
+  framingCells.forEach(({ cell }) => g.addChild(cell));
 
-  const drawMarkets = () => {
-    const player = economy.player;
-    marketsText.text = `${label('markets', 'markets')}: ${player.markets.size}/${economy.markets.length}`;
-    const gap = 2;
-    const width = YOU_X + YOU_WIDTH - STRIP_X - gap * (economy.markets.length - 1);
-    let x = STRIP_X;
-    for (const { market, cell, describer } of marketCells) {
-      const w = Math.max(3, market.share * width);
-      const mine = player.markets.has(market.index);
-      cell.clear();
-      cell
-        .rect(x, MARKETS_TOP, w, 11)
-        .fill({ color: 0xffffff, alpha: mine ? 0.9 : describe === describer ? 0.4 : 0.15 });
-      economy.rivals
-        .filter((rival) => rival.markets.has(market.index))
-        .forEach((rival, i) => {
-          cell.circle(x + 3 + i * 5, MARKETS_TOP + 16, 2).fill({ color: rival.color });
-        });
-      cell.hitArea = new Rectangle(x, MARKETS_TOP - 4, w + gap, 24);
-      x += w + gap;
+  const drawFraming = () => {
+    for (const { g: group, background, gauge, arrows } of framingCells) {
+      const f = economy.player.framing[group];
+      background.clear();
+      background
+        .roundRect(0, 0, CELL_WIDTH, FRAMING_HEIGHT, 5)
+        .fill({ color: 0xffffff, alpha: 0.08 });
+      const centre = CELL_WIDTH / 2;
+      const half = (CELL_WIDTH - 2 * ARROW_WIDTH) / 2 - 1;
+      gauge.clear();
+      gauge.circle(centre, 8, 5).fill({ color: GROUPS[group].color });
+      gauge.rect(centre - half, 17, 2 * half, 4).fill({ color: 0xffffff, alpha: 0.15 });
+      if (Math.abs(f) > 0.01)
+        gauge
+          .rect(f > 0 ? centre : centre + f * half, 17, Math.abs(f) * half, 4)
+          .fill({ color: f > 0 ? VICTIM_COLOR : AGGRESSOR_COLOR });
+      gauge.rect(centre - 0.5, 15, 1, 8).fill({ color: 0xffffff, alpha: 0.5 });
+      for (const { highlight, describer } of arrows) {
+        highlight.clear();
+        if (describe === describer)
+          highlight
+            .roundRect(0, 0, ARROW_WIDTH, FRAMING_HEIGHT, 5)
+            .fill({ color: 0xffffff, alpha: 0.25 });
+      }
     }
   };
 
@@ -262,37 +306,57 @@ export function Hud(economy) {
 
   /* ---------- Column 2: the networks ---------- */
 
-  // Every network, then the people watching nothing, then those out of reach
+  // Every network, then the people watching nothing
   const TUNED_OUT = null;
-  const NO_COVERAGE = 'noCoverage';
-  const rows = [...economy.networks, TUNED_OUT, NO_COVERAGE];
+  const rows = [...economy.networks, TUNED_OUT];
   const bars = new Graphics();
   g.addChild(bars);
-  const rowTexts = rows.map((row, i) => {
+
+  // Hovering a network's row: who it casts as victims & aggressors
+  const describeNetwork = (network) => () => {
+    const name = network.isPlayer ? label('you', 'YOU') : network.name;
+    const byPortrayal = GROUPS.map((_, i) => i).sort(
+      (a, b) => network.framing[b] - network.framing[a],
+    );
+    const list = (test) =>
+      byPortrayal
+        .filter((i) => test(network.framing[i]))
+        .map(groupName)
+        .join(', ') || '–';
+    return {
+      message:
+        `${name} · ${label('victim', 'victim')}: ${list((f) => f >= 0.1)} · ` +
+        `${label('aggressor', 'aggressor')}: ${list((f) => f <= -0.1)}`,
+    };
+  };
+
+  const rowTexts = rows.map((network, i) => {
     const y = ROWS_TOP + i * ROW_HEIGHT;
-    const network = typeof row === 'object' ? row : null; // (null for tuned out)
     const fill = network ? COLORS.text : COLORS.dim;
     const name = text(13, fill, ROWS_X, y);
-    name.text =
-      row === NO_COVERAGE
-        ? label('noCoverage', 'no coverage')
-        : !network
-          ? label('tunedOut', 'tuned out')
-          : network.isPlayer
-            ? `★ ${label('you', 'YOU')}`
-            : network.name;
+    name.text = !network
+      ? label('tunedOut', 'tuned out')
+      : network.isPlayer
+        ? `★ ${label('you', 'YOU')}`
+        : network.name;
     if (network?.isPlayer) name.style.fontWeight = 'bold';
     const viewers = text(13, fill, VIEWERS_RIGHT, y, 1);
     const levels = network ? text(11, COLORS.dim, LEVELS_X, y + 2) : null;
     const money = network ? text(13, fill, MONEY_RIGHT, y, 1) : null;
-    return { row, network, viewers, levels, money, y };
+    if (network) {
+      const hit = new Container();
+      hit.hitArea = new Rectangle(ROWS_X, y, MONEY_RIGHT - ROWS_X, ROW_HEIGHT);
+      hoverable(hit, describeNetwork(network));
+      g.addChild(hit);
+    }
+    return { network, viewers, levels, money, y };
   });
 
   const drawRows = () => {
     bars.clear();
-    for (const { row, network, viewers, levels, money, y } of rowTexts) {
+    for (const { network, viewers, levels, money, y } of rowTexts) {
       if (levels) levels.text = `e${network.engagement} q${network.quality}`;
-      const count = row === NO_COVERAGE ? economy.noCoverage : economy.viewersOf(network);
+      const count = economy.viewersOf(network);
       viewers.text = formatMillions(count);
       if (money) {
         money.text = formatMoney(network.money);
@@ -302,8 +366,61 @@ export function Hud(economy) {
       bars.rect(BAR_X, y + 4, BAR_WIDTH, 9).fill({ color: 0xffffff, alpha: 0.12 });
       bars
         .rect(BAR_X, y + 4, Math.max(1, share * BAR_WIDTH), 9)
-        .fill({ color: network ? network.color : row === NO_COVERAGE ? 0x555555 : 0x888888 });
+        .fill({ color: network ? network.color : 0x888888 });
+      if (!network) continue;
+      // How it casts each group: up for victim, down for aggressor
+      const middle = y + ROW_HEIGHT / 2;
+      bars
+        .rect(FRAME_X, middle, GROUPS.length * (FRAME_BAR + 2) - 2, 1)
+        .fill({ color: 0xffffff, alpha: 0.25 });
+      network.framing.forEach((f, i) => {
+        const h = Math.max(1, Math.abs(f) * 7);
+        bars
+          .rect(FRAME_X + i * (FRAME_BAR + 2), f >= 0 ? middle - h : middle + 1, FRAME_BAR, h)
+          .fill({ color: GROUPS[i].color });
+      });
     }
+  };
+
+  // How the news, all told, casts each group (weighted by viewers)
+  text(11, COLORS.dim, ROWS_X, PORTRAYALS_TOP).text = label(
+    'newsCasts',
+    'how the news casts each group (aggressor ◀ ▶ victim)',
+  );
+  const portrayals = new Graphics();
+  g.addChild(portrayals);
+  const PORTRAYAL_WIDTH = ROWS_WIDTH / GROUPS.length;
+  const PORTRAYALS_Y = PORTRAYALS_TOP + 16;
+  const GAUGE_X = 54; // within each group's slot
+  const GAUGE_WIDTH = PORTRAYAL_WIDTH - GAUGE_X - 6;
+  const describePortrayal = (i) => () => ({
+    message: `${groupName(i)} ${percent(economy.groupShares[i])} · ${label('newsCastsThem', 'the news casts them as')}: ${castName(economy.portrayals[i])}`,
+  });
+  GROUPS.forEach((_, i) => {
+    const x = ROWS_X + i * PORTRAYAL_WIDTH;
+    text(11, COLORS.text, x + 12, PORTRAYALS_Y - 2).text = groupName(i);
+    const hit = new Container();
+    hit.hitArea = new Rectangle(x, PORTRAYALS_Y - 4, PORTRAYAL_WIDTH, 16);
+    hoverable(hit, describePortrayal(i));
+    g.addChild(hit);
+  });
+
+  const drawPortrayals = () => {
+    portrayals.clear();
+    economy.portrayals.forEach((f, i) => {
+      const x = ROWS_X + i * PORTRAYAL_WIDTH;
+      portrayals.circle(x + 5, PORTRAYALS_Y + 5, 4).fill({ color: GROUPS[i].color });
+      const centre = x + GAUGE_X + GAUGE_WIDTH / 2;
+      const half = GAUGE_WIDTH / 2;
+      portrayals
+        .rect(x + GAUGE_X, PORTRAYALS_Y + 2, GAUGE_WIDTH, 6)
+        .fill({ color: 0xffffff, alpha: 0.12 });
+      if (Math.abs(f) > 0.01)
+        portrayals
+          .rect(f > 0 ? centre : centre + f * half, PORTRAYALS_Y + 2, Math.abs(f) * half, 6)
+          .fill({ color: f > 0 ? VICTIM_COLOR : AGGRESSOR_COLOR });
+      portrayals.rect(centre - 0.5, PORTRAYALS_Y, 1, 10).fill({ color: 0xffffff, alpha: 0.5 });
+    });
   };
 
   /* ---------- Column 3: ideology ---------- */
@@ -402,9 +519,10 @@ export function Hud(economy) {
     populationText.text = `${label('population', 'US population')}: ${Math.floor(
       economy.population,
     ).toLocaleString('en-US')}`;
-    drawMarkets();
+    drawFraming();
     drawInvestments();
     drawRows();
+    drawPortrayals();
     drawIdeology();
     drawInfo();
   }
@@ -424,9 +542,6 @@ export function Hud(economy) {
       } else if (event === 'buzz') {
         popUp(`+${amount} ${label('buzz', 'buzz')}`, COLORS.gain, POP_UP_X, row.y);
         bounce(row.viewers);
-      } else if (event === 'market') {
-        popUp(`+1 ${label('market', 'market')}`, COLORS.gain, POP_UP_X, row.y);
-        bounce(marketsText);
       } else if (event === 'engagement' || event === 'quality') {
         popUp(`${label(event, event)} ${amount}`, COLORS.gain, POP_UP_X, row.y);
         bounce(row.levels);
@@ -439,8 +554,6 @@ export function Hud(economy) {
         bounce(row.viewers);
       } else if (event === 'payout' || event === 'purchase') {
         bounce(row.money);
-      } else if (event === 'market') {
-        popUp(`+1 ${label('market', 'market')}`, color, POP_UP_X, row.y);
       } else if (event === 'engagement' || event === 'quality') {
         popUp(`${label(event, event)} ${amount}`, color, POP_UP_X, row.y);
         bounce(row.levels);
@@ -461,7 +574,7 @@ export function Hud(economy) {
   self.fadeOut = () => {
     if (hidden) return;
     hidden = true;
-    g.eventMode = 'none'; // (no more buying, investing or leaning)
+    g.eventMode = 'none'; // (no more investing, recasting or leaning)
     Tween.get(g).to({ alpha: 0 }, _s(2), Ease.quadInOut);
   };
 

@@ -2,7 +2,7 @@
 /**************************************
 
 STRATEGY SIMULATOR:
-Plays the game's economy (markets, investments, ideologies and the rival
+Plays the game's economy (investments, ideologies, groups and the rival
 networks) for many turns, many times over, with a scripted player, and
 reports how each strategy does. No graphics, no clicking: hundreds of games
 in a minute, spread over every CPU core.
@@ -23,7 +23,8 @@ import { parseArgs } from 'node:util';
 import { availableParallelism } from 'node:os';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import * as E from '../src/game/Economy.js';
-import { PRESETS, SPEND, SLANT, parseStrategy } from './strategies.js';
+import { GROUPS } from '../src/game/Groups.js';
+import { PRESETS, SPEND, SLANT, FRAME, parseStrategy } from './strategies.js';
 
 // The park's stories, as "watchers x turns": the game's own stages in order
 // (the hat, the 1-watcher stories, the lovers, the anger), repeated.
@@ -57,13 +58,13 @@ const snapshot = (e, turn) => ({
     money: n.money,
     viewers: e.viewersOf(n),
     subscribers: e.subscribersOf(n),
-    markets: n.markets.size,
+    framing: [...n.framing],
     engagement: n.engagement,
     quality: n.quality,
     slant: e.slantOf(n),
   })),
   tunedOut: e.viewersOf(null),
-  noCoverage: e.noCoverage,
+  portrayals: e.portrayals,
   ...e.ideology,
   histogram: e.ideologyHistogram(20),
 });
@@ -78,6 +79,7 @@ function playGame({ strategy: spec, seed, turns, story, traceEvery = 0 }) {
   for (let turn = 1; turn <= turns; turn++) {
     // Between photos: lean, then spend
     strategy.slant(e);
+    strategy.frame(e);
     strategy.spend(e);
     // The photo: a turn for everyone, then your broadcast & pay
     e.storyWatchers = stories[(turn - 1) % stories.length];
@@ -127,6 +129,9 @@ const rateRange = (successes, n) => {
 };
 const millions = (n) => `${(n / 1e6).toFixed(0)}M`;
 const signed = (x) => `${x >= 0 ? '+' : ''}${x.toFixed(2)}`;
+// A portrayal per group, as one digit each: + victim, - aggressor (e.g. "+5+2-1-6")
+const framing = (values) =>
+  values.map((v) => `${v >= 0 ? '+' : '-'}${Math.min(9, Math.round(Math.abs(v) * 10))}`).join('');
 const money = (n) => `$${Math.round(n).toLocaleString('en-US')}`;
 const SPARKS = ' ▁▂▃▄▅▆▇█';
 const sparkline = (values) => {
@@ -150,7 +155,8 @@ function summarize(name, finals) {
     viewers: average(you.map((n) => n.viewers)),
     rivalViewers: average(rivals('viewers')),
     subscribers: average(you.map((n) => n.subscribers)),
-    markets: average(you.map((n) => n.markets)),
+    framing: GROUPS.map((_, g) => average(you.map((n) => n.framing[g]))),
+    portrayals: GROUPS.map((_, g) => average(finals.map((f) => f.portrayals[g]))),
     engagement: average(you.map((n) => n.engagement)),
     quality: average(you.map((n) => n.quality)),
     slant: average(you.map((n) => n.slant)),
@@ -172,11 +178,12 @@ function printTable(rows) {
     ['viewers', (r) => millions(r.viewers)],
     ['rivals', (r) => millions(r.rivalViewers)],
     ['subs', (r) => millions(r.subscribers)],
-    ['mkts', (r) => r.markets.toFixed(1)],
     ['eng', (r) => r.engagement.toFixed(1)],
     ['qual', (r) => r.quality.toFixed(1)],
     ['slant', (r) => signed(r.slant)],
     ['rival slants', (r) => r.rivalSlants.map(signed).join(' ')],
+    ['your cast', (r) => framing(r.framing)],
+    ['seen as', (r) => framing(r.portrayals)],
     ['polar', (r) => r.polarization.toFixed(2)],
     ['tuned out', (r) => millions(r.tunedOut)],
     ['ideology (left → right)', (r) => sparkline(r.histogram)],
@@ -199,11 +206,11 @@ function printTrace(name, trace) {
       .map(
         (n) =>
           `${n.name.slice(0, 8).padEnd(8)} ${money(n.money).padStart(7)} ${millions(n.viewers).padStart(5)} ` +
-          `m${n.markets} e${n.engagement} q${n.quality} ${signed(n.slant)}`,
+          `e${n.engagement} q${n.quality} ${signed(n.slant)} ${framing(n.framing)}`,
       )
       .join(' │ ');
     console.log(
-      `t${String(s.turn).padStart(4)}  ${nets} │ off ${millions(s.tunedOut)}  ` +
+      `t${String(s.turn).padStart(4)}  ${nets} │ off ${millions(s.tunedOut)}  seen ${framing(s.portrayals)}  ` +
         `polar ${s.polarization.toFixed(2)}  ${sparkline(s.histogram)}`,
     );
   }
@@ -230,7 +237,7 @@ const { values: options, positionals } = parseArgs({
 if (options.help) {
   console.log(`Usage: npm run simulate -- [strategies...] [options]
 
-Strategies: preset names, or specs like "aim=0.5,spend=quality,slant=-0.3".
+Strategies: preset names, or specs like "aim=0.5,spend=quality,slant=-0.3,frame=scapegoat".
 With none, every preset is simulated.
 
 Options:
@@ -254,6 +261,11 @@ if (options.list) {
   );
   console.log(`spend: ${Object.keys(SPEND).join(', ')}`);
   console.log(`slant: ${Object.keys(SLANT).join(', ')}, or a number from -1 to 1 to hold`);
+  console.log(`frame: ${Object.keys(FRAME).join(', ')}`);
+  console.log(
+    `\n"your cast" & "seen as" give each group (${GROUPS.map((g) => g.name).join(', ')}) a digit:\n` +
+      `+ victim or - aggressor, 0 to 9 (e.g. "+5+2-1-6"). "seen as" is how all the news, by viewers, casts them.`,
+  );
   process.exit(0);
 }
 

@@ -1,43 +1,25 @@
 /**************************************
 
 STRATEGIES:
-How a simulated player plays. A strategy has three parts:
+How a simulated player plays. A strategy has four parts:
 - aim:   how often your photo lands the story going on in the park (0 to 1).
          The rivals land theirs RIVAL_STORY_CHANCE of the time (35%).
 - spend: what you do with your money, between photos.
 - slant: how you lean your news, between photos (it's free).
+- frame: who you cast as victims & aggressors, between photos (also free).
 
-Write one as a preset's name, or as a spec: "aim=0.5,spend=balanced,slant=greedy".
+Write one as a preset's name, or as a spec:
+"aim=0.5,spend=balanced,slant=greedy,frame=scapegoat".
 A slant can also be a number to hold, e.g. "slant=-0.3".
 
 **************************************/
 
 import * as E from '../src/game/Economy.js';
+import { FRAMING_STEP, GROUPS, framingWanted } from '../src/game/Groups.js';
 
 /* ---------- Spending ---------- */
 
-const covered = (e, market) => e.networks.some((n) => n.markets.has(market.index));
-
-const uncoveredMarket = (e) =>
-  e.markets
-    .filter((m) => !e.player.markets.has(m.index) && !covered(e, m))
-    .sort((a, b) => b.population - a.population)[0];
-
-// The market with the least buzz competing for each person in it
-const leastContestedMarket = (e) => {
-  const competition = (m) =>
-    e.networks.filter((n) => n.markets.has(m.index)).reduce((sum, n) => sum + n.buzz, 0) /
-    m.population;
-  return e.markets
-    .filter((m) => !e.player.markets.has(m.index))
-    .sort((a, b) => competition(a) - competition(b))[0];
-};
-
 const purchase = {
-  market: (e) => {
-    const market = uncoveredMarket(e) ?? leastContestedMarket(e);
-    return market && { price: E.MARKET_PRICE, buy: () => e.buyMarket(e.player, market.index) };
-  },
   engagement: (e) => ({
     price: e.investPrice(e.player, 'engagement'),
     buy: () => e.invest(e.player, 'engagement'),
@@ -49,20 +31,12 @@ const purchase = {
     },
 };
 
-/**
- * Spend down to `reserve`: first on markets no one covers (if `rush`), then on
- * the cheapest of the `kinds` allowed (or always the `favourite`, if it's allowed).
- */
+/** Spend down to `reserve`, on the cheapest of the `kinds` allowed (or always the `favourite`). */
 const spender =
-  ({ kinds, reserve = E.RIVAL_CASH_RESERVE, rush = true, favourite = null }) =>
+  ({ kinds = ['engagement', 'quality'], reserve = E.RIVAL_CASH_RESERVE, favourite = null }) =>
   (e) => {
     for (;;) {
       const spare = e.player.money - reserve;
-      const uncovered = rush && kinds.includes('market') && uncoveredMarket(e);
-      if (uncovered) {
-        if (spare < E.MARKET_PRICE || !e.buyMarket(e.player, uncovered.index)) return;
-        continue;
-      }
       const options = kinds.map((kind) => ({ kind, ...purchase[kind](e) })).filter((o) => o.buy);
       if (!options.length) return;
       const pick =
@@ -72,13 +46,11 @@ const spender =
   };
 
 export const SPEND = {
-  balanced: spender({ kinds: ['market', 'engagement', 'quality'] }), // the same as the rivals
-  'land-grab': spender({ kinds: ['market', 'engagement', 'quality'], reserve: 0 }),
-  saver: spender({ kinds: ['market', 'engagement', 'quality'], reserve: 100 }),
-  markets: spender({ kinds: ['market'] }),
-  engagement: spender({ kinds: ['market', 'engagement', 'quality'], favourite: 'engagement' }),
-  quality: spender({ kinds: ['market', 'engagement', 'quality'], favourite: 'quality' }),
-  'no-markets': spender({ kinds: ['engagement', 'quality'] }),
+  balanced: spender({}), // the same as the rivals
+  'all-in': spender({ reserve: 0 }),
+  saver: spender({ reserve: 100 }),
+  engagement: spender({ favourite: 'engagement' }),
+  quality: spender({ favourite: 'quality' }),
   none: () => {},
 };
 
@@ -137,16 +109,72 @@ export const SLANT = {
   niche,
 };
 
+/* ---------- Framing ---------- */
+
+const MAX_RECASTS = 6; // per turn
+
+// Recast groups, one click at a time, toward a target portrayal
+const holdFraming = (target) => (e) => {
+  for (let i = 0; i < MAX_RECASTS; i++) {
+    const gaps = target(e).map((t, g) => t - e.player.framing[g]);
+    const group = gaps.reduce(
+      (best, gap, g) => (Math.abs(gap) > Math.abs(gaps[best]) ? g : best),
+      0,
+    );
+    if (Math.abs(gaps[group]) < FRAMING_STEP / 2) return;
+    e.shiftFraming(e.player, group, Math.sign(gaps[group]));
+  }
+};
+
+const smallestGroup = () =>
+  GROUPS.reduce((best, group, g) => (group.weight < GROUPS[best].weight ? g : best), 0);
+const others = (value) => GROUPS.map(() => value);
+
+// Try recasting each group each way, and keep whichever holds the most viewers right now
+const greedyFraming = (e) => {
+  for (let i = 0; i < MAX_RECASTS; i++) {
+    const before = [...e.player.framing];
+    let best = null;
+    let bestViewers = e.viewersOf(e.player) * 1.002;
+    for (let g = 0; g < GROUPS.length; g++) {
+      for (const direction of [-1, 1]) {
+        e.shiftFraming(e.player, g, direction);
+        const v = e.viewersOf(e.player);
+        if (v > bestViewers) [best, bestViewers] = [[g, direction], v];
+        e.player.framing.splice(0, before.length, ...before);
+      }
+    }
+    e.shiftFraming(e.player, 0, 0); // (just to refresh who's watching)
+    if (!best) return;
+    e.shiftFraming(e.player, ...best);
+  }
+};
+
+export const FRAME = {
+  drift: () => {}, // never touch it: audience capture moves you
+  neutral: holdFraming(() => others(0)), // no victims, no aggressors
+  pander: holdFraming(() =>
+    framingWanted(GROUPS.map((g) => g.weight / GROUPS.reduce((s, x) => s + x.weight, 0))),
+  ), // the biggest groups are the victims
+  scapegoat: holdFraming(() =>
+    others(1 / (GROUPS.length - 1)).map((v, g) => (g === smallestGroup() ? -1 : v)),
+  ), // blame the smallest group
+  champion: holdFraming(() =>
+    others(-1 / (GROUPS.length - 1)).map((v, g) => (g === smallestGroup() ? 1 : v)),
+  ), // the smallest group is the victim
+  audience: holdFraming((e) => framingWanted(e.audienceMixOf(e.player))), // tell your viewers they're the victims
+  greedy: greedyFraming,
+};
+
 /* ---------- Presets ---------- */
 
 export const PRESETS = {
-  mirror: 'aim=0.35,spend=balanced,slant=drift', // plays exactly like a rival
+  mirror: 'aim=0.35,spend=balanced,slant=drift,frame=drift', // plays exactly like a rival
   sharpshooter: 'aim=0.65,spend=balanced,slant=drift',
   slacker: 'aim=0.1,spend=balanced,slant=drift',
   hoarder: 'aim=0.35,spend=none,slant=drift',
-  'land-grab': 'aim=0.35,spend=land-grab,slant=drift',
+  'all-in': 'aim=0.35,spend=all-in,slant=drift',
   saver: 'aim=0.35,spend=saver,slant=drift',
-  'markets-only': 'aim=0.35,spend=markets,slant=drift',
   'engagement-first': 'aim=0.35,spend=engagement,slant=drift',
   'quality-first': 'aim=0.35,spend=quality,slant=drift',
   centrist: 'aim=0.35,spend=balanced,slant=centre',
@@ -157,9 +185,15 @@ export const PRESETS = {
   crowd: 'aim=0.35,spend=balanced,slant=crowd',
   greedy: 'aim=0.35,spend=balanced,slant=greedy',
   niche: 'aim=0.35,spend=balanced,slant=niche',
+  neutral: 'aim=0.35,spend=balanced,frame=neutral',
+  pander: 'aim=0.35,spend=balanced,frame=pander',
+  scapegoat: 'aim=0.35,spend=balanced,frame=scapegoat',
+  champion: 'aim=0.35,spend=balanced,frame=champion',
+  'own-audience': 'aim=0.35,spend=balanced,frame=audience',
+  'frame-greedy': 'aim=0.35,spend=balanced,frame=greedy',
 };
 
-/** Turn a preset's name or a spec into { name, aim, spend, slant }. */
+/** Turn a preset's name or a spec into { name, aim, spend, slant, frame }. */
 export function parseStrategy(text) {
   const spec = PRESETS[text] ?? text;
   const parts = Object.fromEntries(
@@ -177,5 +211,7 @@ export function parseStrategy(text) {
   const slant = SLANT[slantName] ?? (isFinite(slantName) ? holdSlant(Number(slantName)) : null);
   if (!slant)
     throw new Error(`Unknown slant "${slantName}": ${Object.keys(SLANT).join(', ')} or a number`);
-  return { name: text, aim, spend, slant };
+  const frame = FRAME[parts.frame ?? 'drift'];
+  if (!frame) throw new Error(`Unknown frame "${parts.frame}": ${Object.keys(FRAME).join(', ')}`);
+  return { name: text, aim, spend, slant, frame };
 }

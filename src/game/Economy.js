@@ -12,12 +12,10 @@ and every network plays it by the same rules:
   (yours: whatever your broadcast draws; a rival's: the luck of its shot),
 - every network gets paid for every million viewers it holds.
 
-The country is divided into markets, and a network can only win viewers in
-the markets it has access to. Every network starts in a market of its own,
-and can expand into more by buying them.
-In each market, a network's slice of the people is its share of the buzz of
-all the networks there, where not watching anything counts as a slice too.
-People in markets no network reaches have no coverage.
+The country is divided into markets (regions, each with its own mix of
+people and beliefs), and every network reaches all of them. Each person's
+attention is split between the networks by their pull, where not watching
+anything counts as a slice too.
 
 Networks can also invest their money (prices rise with every level):
 - engagement: a steady pull on viewers that never fades, like buzz that's
@@ -27,6 +25,9 @@ Networks can also invest their money (prices rise with every level):
 People have ideologies (see Ideology.js), and prefer news that agrees with
 them: a network's pull on each person is scaled by how close its positions
 are to theirs. What people watch changes what they believe, and vice versa.
+
+People also belong to coloured groups (see Groups.js), and prefer news that
+casts their group as the victim, rather than the aggressor.
 
 **************************************/
 
@@ -44,19 +45,28 @@ import {
   shiftSlant,
   socialInfluence,
 } from './Ideology.js';
+import {
+  FRAMING_CAPTURE,
+  GROUPS,
+  framingWanted,
+  groupShares,
+  makeMarketMix,
+  moveFramingToward,
+  neutralFraming,
+  pickGroup,
+  shiftFraming,
+  victimhood,
+} from './Groups.js';
 
 // The country
 export const STARTING_POPULATION = 335_893_238; // USA, give or take
 export const POPULATION_GROWTH_PER_TURN = 250_000;
 
-// Markets: the country's subdivisions, by relative size. Change this to change
-// how many markets there are and how the population is distributed between
-// them, e.g. [5, 3, 2] for three markets of 50%, 30% and 20%.
+// Markets: the country's regions, by relative size. Change this to change
+// how many there are and how the population is distributed between them,
+// e.g. [5, 3, 2] for three regions of 50%, 30% and 20%.
 export const MARKET_WEIGHTS = Array(10).fill(1);
-// Every network starts with access to one market: you the 1st, the rivals the 2nd, 3rd...
-// Buying access to another market costs:
-export const MARKET_PRICE = 40;
-// Rivals only buy a market if they'd still have this much left over, for photos
+// Rivals only invest if they'd still have this much left over, for photos
 export const RIVAL_CASH_RESERVE = 10;
 
 // The attention economy (the same for every network)
@@ -67,14 +77,14 @@ export const BUZZ_PER_WATCHER = 8; // each peep a broadcast draws to the TV
 // Money (the same for every network)
 export const STARTING_MONEY = 10;
 export const PHOTO_COST = 1;
-export const PAY_PER_MILLION_VIEWERS = 0.5;
+export const PAY_PER_MILLION_VIEWERS = 0.05;
 
 // Investments (the same for every network). Each level costs more than the last.
 export const ENGAGEMENT_PULL_PER_LEVEL = 15; // steady buzz, that never fades
 export const ENGAGEMENT_BASE_PRICE = 25;
 export const SUBSCRIBERS_PER_QUALITY_LEVEL = 0.02; // of a network's viewers
 export const MAX_SUBSCRIBER_SHARE = 0.4;
-export const SUBSCRIPTION_PER_MILLION_SUBSCRIBERS = 5; // per turn
+export const SUBSCRIPTION_PER_MILLION_SUBSCRIBERS = 0.5; // per turn
 export const QUALITY_BASE_PRICE = 30;
 export const PRICE_GROWTH_PER_LEVEL = 1.5;
 
@@ -92,6 +102,7 @@ const RIVALS = [
 
 const makeNetwork = ({ lean = 0, ...props }) => ({
   positions: positionsFor(lean, 0.05), // on every issue: its slant
+  framing: neutralFraming(), // each group: aggressor (-1) to victim (+1)
   buzz: 0,
   money: STARTING_MONEY,
   engagement: 0, // levels invested
@@ -103,12 +114,15 @@ const totalWeight = MARKET_WEIGHTS.reduce((sum, weight) => sum + weight, 0);
 const makeMarkets = () =>
   MARKET_WEIGHTS.map((weight, index) => {
     const lean = makeMarketLean();
+    const mix = makeMarketMix(); // its share of each group
+    const people = makePeople(lean); // a sample, each standing in for population / people.length
+    for (const person of people) person.group = pickGroup(mix);
     return {
       index,
       share: weight / totalWeight, // of the whole country
       population: (STARTING_POPULATION * weight) / totalWeight,
       lean,
-      people: makePeople(lean), // a sample, each standing in for population / people.length
+      people,
     };
   });
 
@@ -127,16 +141,13 @@ export class Economy {
   networks = [
     makeNetwork({ name: null, isPlayer: true, color: 0xffffff }),
     ...RIVALS.map((rival) => makeNetwork({ ...rival, isPlayer: false })),
-  ].map((network, i) => ({
-    ...network,
-    markets: new Set([i % MARKET_WEIGHTS.length]), // indices of the markets it has access to
-  }));
+  ];
 
   /**
    * Listeners get (event, amount, network) for
    * 'charge', 'population', 'buzz', 'payout', 'purchase' (amount: the price),
-   * 'market' (amount: the market's index), 'engagement' & 'quality' (amount: the new level),
-   * 'slant' (amount: -1 left or +1 right) and 'ideas' (people's beliefs moved).
+   * 'engagement' & 'quality' (amount: the new level), 'slant' (amount: -1 left or +1 right),
+   * 'framing' (amount: the group recast) and 'ideas' (beliefs & portrayals moved).
    */
   #listeners = new Set();
 
@@ -194,31 +205,20 @@ export class Economy {
   }
 
   /**
-   * Rivals spend what they can spare (keeping RIVAL_CASH_RESERVE for photos):
-   * first on any market no one covers yet, then on whichever is cheapest of
-   * another market, engagement or quality.
+   * Rivals spend what they can spare (keeping RIVAL_CASH_RESERVE for photos)
+   * on whichever is cheaper: engagement or quality.
    */
   #rivalSpends(rival) {
     for (;;) {
-      const spare = rival.money - RIVAL_CASH_RESERVE;
-      const market = this.#bestMarketFor(rival);
-      if (market && !this.#covered(market)) {
-        if (spare < MARKET_PRICE || !this.buyMarket(rival, market.index)) return;
-        continue;
-      }
-      const options = [
-        market && { price: MARKET_PRICE, buy: () => this.buyMarket(rival, market.index) },
-        {
-          price: this.investPrice(rival, 'engagement'),
-          buy: () => this.invest(rival, 'engagement'),
-        },
-        this.subscriberShare(rival) < MAX_SUBSCRIBER_SHARE && {
-          price: this.investPrice(rival, 'quality'),
-          buy: () => this.invest(rival, 'quality'),
-        },
-      ].filter(Boolean);
-      const cheapest = options.sort((a, b) => a.price - b.price)[0];
-      if (spare < cheapest.price || !cheapest.buy()) return;
+      const options = ['engagement', 'quality']
+        .filter(
+          (kind) => kind === 'engagement' || this.subscriberShare(rival) < MAX_SUBSCRIBER_SHARE,
+        )
+        .map((kind) => ({ kind, price: this.investPrice(rival, kind) }))
+        .sort((a, b) => a.price - b.price);
+      const cheapest = options[0];
+      if (rival.money - RIVAL_CASH_RESERVE < cheapest.price || !this.invest(rival, cheapest.kind))
+        return;
     }
   }
 
@@ -246,18 +246,17 @@ export class Economy {
 
   /**
    * The number of people in `market` watching `network`, or with no network,
-   * watching nothing (only counted in markets some network reaches).
+   * watching nothing.
    */
   viewersIn(market, network) {
-    const audience = this.#audience()[market.index];
-    if (!audience) return 0; // no coverage
-    return market.population * (audience.shares.get(network) ?? 0);
+    return market.population * (this.#audience()[market.index].shares.get(network) ?? 0);
   }
 
   /*
    * Who watches what. Each person splits their attention between the networks
-   * in their market and watching nothing, by each network's pull on them: its
-   * pull, scaled by how much they agree with it. (Cached until something changes.)
+   * and watching nothing, by each network's pull on them: its pull, scaled by
+   * how much they agree with it, and by how it casts their group.
+   * (Cached until something changes.)
    */
   #audienceCache = null;
 
@@ -267,21 +266,69 @@ export class Economy {
 
   #audience() {
     this.#audienceCache ??= this.markets.map((market) => {
-      const present = this.networks.filter((n) => n.markets.has(market.index));
-      if (present.length === 0) return null;
-      const pulls = present.map((n) => this.pullOf(n));
-      const shares = new Map([[null, 0], ...present.map((n) => [n, 0])]);
+      const networks = this.networks;
+      const pulls = networks.map((n) => this.pullOf(n));
+      const shares = new Map([[null, 0], ...networks.map((n) => [n, 0])]);
+      // Each network's viewers in each group, as a share of the market
+      const byGroup = new Map(networks.map((n) => [n, GROUPS.map(() => 0)]));
       const each = 1 / market.people.length;
       for (const person of market.people) {
-        const weights = present.map((n, i) => pulls[i] * affinity(person, n));
+        const weights = networks.map(
+          (n, i) => pulls[i] * affinity(person, n) * victimhood(person, n),
+        );
         const total = weights.reduce((sum, w) => sum + w, TUNED_OUT_BUZZ);
-        person.watching = weights.map((w) => w / total); // (in the order of `present`)
-        present.forEach((n, i) => shares.set(n, shares.get(n) + person.watching[i] * each));
+        person.watching = weights.map((w) => w / total); // (in the order of `networks`)
+        networks.forEach((n, i) => {
+          shares.set(n, shares.get(n) + person.watching[i] * each);
+          byGroup.get(n)[person.group] += person.watching[i] * each;
+        });
         shares.set(null, shares.get(null) + (TUNED_OUT_BUZZ / total) * each);
       }
-      return { present, shares };
+      return { shares, byGroup };
     });
     return this.#audienceCache;
+  }
+
+  /** The share of a network's viewers in each group. */
+  audienceMixOf(network) {
+    const totals = GROUPS.map(() => 0);
+    this.#audience().forEach(({ byGroup }, m) => {
+      byGroup.get(network).forEach((share, g) => (totals[g] += share * this.markets[m].population));
+    });
+    const sum = totals.reduce((a, b) => a + b, 0);
+    return sum > 0 ? totals.map((t) => t / sum) : groupShares();
+  }
+
+  /**
+   * How the news casts each group, as the people watching it see it: every
+   * network's portrayal, weighted by how many watch it. From -1 (aggressor) to +1 (victim).
+   */
+  get portrayals() {
+    const sums = GROUPS.map(() => 0);
+    let watched = 0;
+    this.#audience().forEach(({ shares }, m) => {
+      const population = this.markets[m].population;
+      for (const network of this.networks) {
+        const viewers = shares.get(network) * population;
+        network.framing.forEach((f, g) => (sums[g] += f * viewers));
+        watched += viewers;
+      }
+    });
+    return sums.map((sum) => (watched > 0 ? sum / watched : 0));
+  }
+
+  /** Each group's share of the whole population. */
+  get groupShares() {
+    const totals = GROUPS.map(() => 0);
+    for (const { person, weight } of this.#everyone()) totals[person.group] += weight;
+    return totals.map((t) => t / this.population);
+  }
+
+  /** Cast a group as more of a victim (+1) or more of an aggressor (-1). Free, any time. */
+  shiftFraming(network, group, direction) {
+    shiftFraming(network.framing, group, direction);
+    this.#invalidate();
+    this.#emit('framing', group, network);
   }
 
   /**
@@ -290,31 +337,39 @@ export class Economy {
    */
   #spreadIdeas() {
     const audiences = new Map(
-      this.networks.map((n) => [n, { sum: Array(ISSUES.length).fill(0), weight: 0 }]),
+      this.networks.map((n) => [
+        n,
+        { sum: Array(ISSUES.length).fill(0), groups: GROUPS.map(() => 0), weight: 0 },
+      ]),
     );
-    this.#audience().forEach((audience, m) => {
+    this.#audience().forEach((_, m) => {
       const market = this.markets[m];
-      if (audience) {
-        for (const person of market.people) {
-          audience.present.forEach((network, i) => {
-            const watching = person.watching[i];
-            moveToward(person.positions, network.positions, MEDIA_INFLUENCE * watching);
-            const tally = audiences.get(network);
-            const weight = (watching ** DEVOTION * market.population) / market.people.length;
-            person.positions.forEach((p, k) => (tally.sum[k] += p * weight));
-            tally.weight += weight;
-          });
-        }
+      for (const person of market.people) {
+        this.networks.forEach((network, i) => {
+          const watching = person.watching[i];
+          moveToward(person.positions, network.positions, MEDIA_INFLUENCE * watching);
+          const tally = audiences.get(network);
+          const weight = (watching ** DEVOTION * market.population) / market.people.length;
+          person.positions.forEach((p, k) => (tally.sum[k] += p * weight));
+          tally.groups[person.group] += weight;
+          tally.weight += weight;
+        });
       }
       socialInfluence(market.people);
     });
-    for (const [network, { sum, weight }] of audiences) {
-      if (weight > 0)
-        moveToward(
-          network.positions,
-          sum.map((s) => s / weight),
-          AUDIENCE_CAPTURE,
-        );
+    // Networks drift toward their devoted viewers' beliefs, and toward casting them as the victims
+    for (const [network, { sum, groups, weight }] of audiences) {
+      if (weight <= 0) continue;
+      moveToward(
+        network.positions,
+        sum.map((s) => s / weight),
+        AUDIENCE_CAPTURE,
+      );
+      moveFramingToward(
+        network.framing,
+        framingWanted(groups.map((g) => g / weight)),
+        FRAMING_CAPTURE,
+      );
     }
     this.#invalidate();
     this.#emit('ideas', 0, null);
@@ -404,54 +459,6 @@ export class Economy {
   /** The number of people watching a network (or, with no network, watching nothing). */
   viewersOf(network) {
     return Math.floor(this.markets.reduce((sum, m) => sum + this.viewersIn(m, network), 0));
-  }
-
-  /** The number of people in markets no network reaches. */
-  get noCoverage() {
-    return Math.floor(
-      this.markets
-        .filter((m) => !this.networks.some((n) => n.markets.has(m.index)))
-        .reduce((sum, m) => sum + m.population, 0),
-    );
-  }
-
-  /** Whether `network` could buy access to market `index` right now. */
-  canBuyMarket(network, index) {
-    return !!this.markets[index] && !network.markets.has(index) && network.money >= MARKET_PRICE;
-  }
-
-  /** Buy `network` access to market `index`. Returns whether it could. */
-  buyMarket(network, index) {
-    if (!this.canBuyMarket(network, index)) return false;
-    network.money -= MARKET_PRICE;
-    this.#emit('purchase', MARKET_PRICE, network);
-    this.grantMarket(network, index);
-    return true;
-  }
-
-  /**
-   * Where a rival would expand to: the biggest market no one covers, or failing
-   * that, the one with the least buzz competing for it (per person).
-   */
-  #bestMarketFor(network) {
-    const options = this.markets.filter((m) => !network.markets.has(m.index));
-    const competition = (m) =>
-      this.networks.filter((n) => n.markets.has(m.index)).reduce((sum, n) => sum + n.buzz, 0);
-    const uncovered = options.filter((m) => competition(m) === 0 && !this.#covered(m));
-    if (uncovered.length) return uncovered.sort((a, b) => b.population - a.population)[0];
-    return options.sort((a, b) => competition(a) / a.population - competition(b) / b.population)[0];
-  }
-
-  #covered(market) {
-    return this.networks.some((n) => n.markets.has(market.index));
-  }
-
-  /** Give a network access to another market. */
-  grantMarket(network, index) {
-    if (network.markets.has(index) || !this.markets[index]) return;
-    network.markets.add(index);
-    this.#invalidate();
-    this.#emit('market', index, network);
   }
 
   get viewers() {
