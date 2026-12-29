@@ -50,6 +50,16 @@ export function Scene_Game() {
   self.economy = new Economy();
   self.hud = new Hud(self.economy);
 
+  // As a viewer, a click in the park watches the next broadcast: a turn, without a photo
+  let lastWatched = 0;
+  self.watchBroadcast = function () {
+    const now = performance.now();
+    if (now - lastWatched < 250 || self.zoomer.started) return;
+    lastWatched = now;
+    self.economy.takeTurn();
+    self.hud.watched();
+  };
+
   // Special effects!
   self.scale = 1;
   self.x = self.y = self.offX = self.offY = 0;

@@ -3,11 +3,11 @@
 HUD:
 The information panel, in its own strip above the game (see Game.hudStage),
 in three columns:
-- you: money, subscribers, population, who you cast as victims & aggressors,
-  and investments,
+- you: your career (see Career.js): your level, your own money, the next
+  step up, and the controls your level gives you (the locked ones dimmed),
 - every network's slice of the viewers (and how it casts each group), then
   how the news, all told, casts each group,
-- what the country believes, and your slant.
+- the country: its population, what it believes, and your network's slant.
 A line along the bottom describes whatever's under the mouse, and pop-ups
 show changes as they happen.
 
@@ -20,33 +20,68 @@ import { edition, textStrings } from '../textStrings.js';
 import {
   ENGAGEMENT_PULL_PER_LEVEL,
   MAX_SUBSCRIBER_SHARE,
+  PHOTO_COST,
   SUBSCRIBERS_PER_QUALITY_LEVEL,
   formatMillions,
   formatMoney,
 } from './Economy.js';
 import { leftRight, shiftSlant } from './Ideology.js';
 import { GROUPS, shiftFraming } from './Groups.js';
+import { PROFIT_TARGET, averageProfit, judging } from './Investors.js';
+import {
+  BUYOUT_MULTIPLE,
+  DIVIDEND,
+  EMPLOYEE,
+  EMPLOYEE_WAGE,
+  GOOD_PHOTO_BONUS,
+  GOOD_PHOTOS_FOR_HOST,
+  HOST,
+  HOST_BONUS_PER_WATCHER,
+  HOST_WAGE,
+  INVESTOR,
+  INVESTOR_WEALTH,
+  LEVELS,
+  OWNER,
+  PREMIUM_PRICE,
+  SHARE_BUZZ,
+  VIEWER,
+} from './Career.js';
 
-const COLORS = { text: '#FFFFFF', dim: '#A8A8A8', loss: '#FF6B6B', gain: '#7CFF8A' };
+const COLORS = {
+  text: '#FFFFFF',
+  dim: '#A8A8A8',
+  faint: '#6A6A6A',
+  loss: '#FF6B6B',
+  gain: '#7CFF8A',
+};
 
 // Column 1: you
 const YOU_X = 14;
 const YOU_WIDTH = 246;
-const FRAMING_TOP = 54; // a cell per group: ◀ more aggressor, ▶ more victim
-const FRAMING_HEIGHT = 26;
+const LADDER_Y = 3; // viewer › employee › host › owner › investor
+const WALLET_Y = 15;
+const NEXT_TOP = 43; // the next step up: a button, or how far along you are
+const NEXT_HEIGHT = 18;
+const FRAMING_TOP = 66; // a cell per group: ◀ more aggressor, ▶ more victim
+const FRAMING_HEIGHT = 24;
 const CELL_GAP = 4;
 const CELL_WIDTH = (YOU_WIDTH - CELL_GAP * (GROUPS.length - 1)) / GROUPS.length;
 const ARROW_WIDTH = 17;
-const INVEST_TOP = 86; // the engagement & quality buttons, one above the other
+const BUTTON_GAP = 6;
+const INVEST_TOP = 96; // engagement, quality & hosts
 const INVEST_HEIGHT = 20;
+const INVEST_WIDTH = (YOU_WIDTH - 2 * BUTTON_GAP) / 3;
+const ACTION_TOP = 122; // what else your level lets you do
+const ACTION_HEIGHT = 20;
+const ACTION_WIDTH = (YOU_WIDTH - BUTTON_GAP) / 2;
 
 // Column 2: the networks
 const ROWS_X = 290;
 const ROWS_TOP = 10;
 const ROW_HEIGHT = 19;
-const BAR_X = ROWS_X + 114;
-const BAR_WIDTH = 40;
-const VIEWERS_RIGHT = BAR_X + BAR_WIDTH + 50;
+const BAR_X = ROWS_X + 124;
+const BAR_WIDTH = 36;
+const VIEWERS_RIGHT = BAR_X + BAR_WIDTH + 46;
 const FRAME_X = VIEWERS_RIGHT + 10; // how the network casts each group: a little bar each
 const FRAME_BAR = 8;
 const LEVELS_X = FRAME_X + GROUPS.length * (FRAME_BAR + 2) + 8;
@@ -55,18 +90,36 @@ const POP_UP_X = MONEY_RIGHT + 10; // where the networks' pop-ups appear
 const ROWS_WIDTH = 436;
 const PORTRAYALS_TOP = 113; // how the news, all told, casts each group
 
-// Column 3: ideology
+// Column 3: the country
 const IDEOLOGY_X = 742;
 const IDEOLOGY_WIDTH = 204;
-const HISTOGRAM_TOP = 46;
-const HISTOGRAM_HEIGHT = 48;
+const HISTOGRAM_TOP = 50;
+const HISTOGRAM_HEIGHT = 44;
 const LEAN_BUTTON = 20; // width of the lean left / right buttons
 const IDEOLOGY_BINS = 30;
 
 // The line along the bottom
 const INFO_Y = 150;
 
+// English fallbacks for the longer texts (see textStrings.js)
+const HINTS = {
+  viewer: 'click a channel to watch it · click the park to watch the next broadcast',
+  employee: 'click the park to take a photo · a good photo draws a crowd to the TV',
+  host: '◀ ▶ cast groups as aggressor or victim · lean your news left or right',
+  owner: "spend your network's money · hire hosts · pay yourself dividends",
+  investor: 'click a network: set its agenda, or buy control of it',
+};
+const LEVEL_DOES = {
+  viewer: 'watch the news, change channel, share, pay for premium',
+  employee: 'take the photos',
+  host: 'spin photos into a narrative: who are the victims, and which way it leans',
+  owner: "spend the network's money, hire hosts (and tell them what to say), take dividends",
+  investor: 'buy control of other networks, and set their agenda',
+};
+const PREMIUM_INFO = "premium: see every network's money & share price";
+
 const label = (key, fallback) => textStrings[key] ?? fallback;
+const levelName = (level) => label(`level_${LEVELS[level]}`, LEVELS[level]);
 const groupName = (g) => label(`group_${GROUPS[g].name}`, GROUPS[g].name);
 // A portrayal, in words: "victim +0.40", "aggressor -0.60" or "neutral"
 const castName = (f) =>
@@ -78,6 +131,12 @@ const AGGRESSOR_COLOR = 0xff6b6b;
 const hex = (color) => `#${color.toString(16).padStart(6, '0')}`;
 const percent = (share) => `${Math.round(share * 100)}%`;
 const slantName = (slant) => `${slant >= 0 ? '+' : ''}${slant.toFixed(2)}`;
+const dollars = (amount) => `$${Math.round(amount)}`;
+const perTurn = (amount) => `${formatMoney(amount)}${label('perTurn', '/turn')}`;
+const unlocksAt = (level) => ({
+  message: `${label('unlocksAt', 'unlocks at')}: ${levelName(level)}`,
+  color: COLORS.dim,
+});
 
 // From blue (left) through grey to red (right)
 const blend = (from, to, t) =>
@@ -90,6 +149,7 @@ const spectrumColor = (x) => (x < 0 ? blend(0x909090, 0x4a7fe0, -x) : blend(0x90
 
 export function Hud(economy) {
   const self = this;
+  const { career } = economy;
 
   const g = new Container();
   self.graphics = g;
@@ -117,10 +177,6 @@ export function Hud(economy) {
   /* ---------- The line along the bottom: whatever's under the mouse ---------- */
 
   const info = text(13, COLORS.dim, YOU_X, INFO_Y + 2);
-  const hint = label(
-    'hudHint',
-    'hover over anything here for details · ◀ ▶ cast a group as aggressor or victim · lean your news',
-  );
   let describe = null; // what's under the mouse: a function giving { message, color }
   const hover = (describer) => {
     describe = describer;
@@ -137,7 +193,9 @@ export function Hud(economy) {
     target.onpointerout = () => unhover(describer);
   };
   const drawInfo = () => {
-    const { message, color } = describe?.() ?? { message: hint, color: COLORS.dim };
+    const level = LEVELS[career.level];
+    const hint = { message: label(`hint_${level}`, HINTS[level]), color: COLORS.dim };
+    const { message, color } = describe?.() ?? hint;
     info.text = message;
     info.style.fill = color ?? COLORS.text;
   };
@@ -167,23 +225,224 @@ export function Hud(economy) {
     Tween.get(target.scale).to({ x: 1, y: 1 }, _s(0.3), Ease.quadInOut);
   };
 
+  // A button: a caption on a rounded box, that can be locked (dimmed) or hidden
+  const hudButton = (x, y, width, height, describer, press) => {
+    const button = new Container();
+    const background = new Graphics();
+    const progress = new Graphics(); // how far along, for the next step up
+    button.addChild(background, progress);
+    button.x = x;
+    button.y = y;
+    button.hitArea = new Rectangle(0, 0, width, height);
+    const caption = makeText('', font(12), { fill: COLORS.text });
+    caption.anchor.set(0.5);
+    caption.x = width / 2;
+    caption.y = height / 2;
+    button.addChild(caption);
+    g.addChild(button);
+    let enabled = true;
+    makeButton(button, {
+      over: () => hover(describer),
+      out: () => unhover(describer),
+      press: () => {
+        if (enabled) press();
+        else bounce(caption);
+      },
+    });
+    return {
+      draw({ caption: words, enabled: on = true, done = 0, visible = true, color }) {
+        button.visible = visible;
+        enabled = on;
+        button.cursor = on ? 'pointer' : 'default';
+        caption.text = words;
+        caption.style.fill = on ? (color ?? COLORS.text) : COLORS.faint;
+        // Shrink the caption until it fits
+        for (let size = 12; size >= 8; size--) {
+          caption.style.fontSize = size;
+          if (caption.width <= width - 8) break;
+        }
+        const highlighted = describe === describer && on;
+        background
+          .clear()
+          .roundRect(0, 0, width, height, 5)
+          .fill({ color: 0xffffff, alpha: highlighted ? 0.3 : on ? 0.16 : 0.06 });
+        progress.clear();
+        if (done > 0)
+          progress
+            .roundRect(0, 0, Math.max(10, width * done), height, 5)
+            .fill({ color: VICTIM_COLOR, alpha: 0.22 });
+      },
+    };
+  };
+
   /* ---------- Column 1: you ---------- */
 
-  const moneyText = text(24, COLORS.text, YOU_X, 4);
-  const subscribersText = text(13, COLORS.dim, YOU_X + YOU_WIDTH, 12, 1);
-  const populationText = text(13, COLORS.dim, YOU_X, 36);
+  // The ladder: viewer › employee › host › owner › investor
+  const ladder = LEVELS.map((level, i) => {
+    const step = text(11, COLORS.faint, 0, LADDER_Y);
+    step.text = levelName(i);
+    hoverable(step, () => ({
+      message: `${i + 1}. ${levelName(i)}: ${label(`levelDoes_${level}`, LEVEL_DOES[level])}`,
+    }));
+    return step;
+  });
+  const ladderGaps = LEVELS.slice(1).map(() => {
+    const gap = text(11, COLORS.faint, 0, LADDER_Y);
+    gap.text = '›';
+    return gap;
+  });
+  const drawLadder = () => {
+    let x = YOU_X;
+    ladder.forEach((step, i) => {
+      step.style.fill =
+        i === career.level ? COLORS.text : i < career.level ? COLORS.gain : COLORS.faint;
+      step.style.fontWeight = i === career.level ? 'bold' : 'normal';
+      step.x = x;
+      x += step.width + 4;
+      if (ladderGaps[i]) {
+        ladderGaps[i].x = x;
+        x += ladderGaps[i].width + 4;
+      }
+    });
+  };
 
-  // Framing: a cell per group, with how you cast it (a gauge from aggressor,
-  // on the left, to victim, on the right) and arrows to recast it.
-  const describeFraming = (g, direction) => () => {
-    const player = economy.player;
-    const now = player.framing[g];
-    const after = shiftFraming([...player.framing], g, direction)[g];
-    const people = percent(economy.groupShares[g]);
-    const yours = percent(economy.audienceMixOf(player)[g]);
+  // Your own money; where you are; and (if you can see it) that network's share price
+  const walletText = text(22, COLORS.text, YOU_X, WALLET_Y);
+  hoverable(walletText, () => {
+    const [from, wage] = career.wage;
+    const source = from ? from.name : label('dayJob', 'a day job');
     return {
       message:
-        `${groupName(g)} ${people} · ${label('viewers', 'viewers')} ${yours} · ` +
+        `${label('yourMoney', 'your own money')}: ${formatMoney(career.wallet)}` +
+        (wage ? ` · ${label('wage', 'wage')} ${perTurn(wage)} (${source})` : ''),
+    };
+  });
+  const whereText = text(12, COLORS.text, YOU_X + YOU_WIDTH, WALLET_Y + 1, 1);
+  const stockText = text(12, COLORS.dim, YOU_X + YOU_WIDTH, WALLET_Y + 16, 1);
+  const where = () => {
+    const name = economy.player.name;
+    if (career.level === VIEWER) return `${label('watching', 'watching')} ${name}`;
+    if (career.level < OWNER) return `${label('worksAt', 'at')} ${name}`;
+    if (economy.player === career.home) return `${label('owns', 'you own')} ${name}`;
+    return `${label('agendaFor', 'agenda for')} ${name}`;
+  };
+  // Behind the scenes (money & share prices) you only see from the inside, or with premium
+  const insider = () => career.level >= EMPLOYEE || career.premium;
+
+  const stockName = (network) => {
+    const { price, lastChange } = network.stock;
+    const move = lastChange
+      ? ` ${lastChange > 0 ? '▲' : '▼'}${(Math.abs(lastChange) * 100).toFixed(1)}%`
+      : '';
+    return `${label('stock', 'stock')} ${formatMoney(price)}${move}`;
+  };
+  const stockColor = (network) =>
+    network.stock.lastChange > 0
+      ? COLORS.gain
+      : network.stock.lastChange < 0
+        ? COLORS.loss
+        : COLORS.dim;
+  // What investors make of a network
+  const describeStock = (network) => {
+    const { stock } = network;
+    const profit = averageProfit(stock);
+    const verdict = !judging(stock)
+      ? label('investorsWatching', 'investors are watching')
+      : stock.lastChange < 0
+        ? label('investorsSelling', 'investors are selling')
+        : label('investorsBuying', 'investors are buying');
+    return {
+      message:
+        `${network.name} ${stockName(network)} · ${label('avgProfit', 'average profit')} ${formatMoney(profit)} · ` +
+        `${label('investorsWant', 'investors want')} ${formatMoney(PROFIT_TARGET)} · ${verdict}`,
+      color: !judging(stock) ? COLORS.text : stock.lastChange < 0 ? COLORS.loss : COLORS.gain,
+    };
+  };
+  hoverable(stockText, () =>
+    insider() ? describeStock(economy.player) : { message: label('premiumInfo', PREMIUM_INFO) },
+  );
+
+  // The next step up the ladder
+  const nextStep = () => {
+    const home = career.home;
+    const buy = (network) =>
+      `${label('buyControl', 'buy control of')} ${network.name} · ${formatMoney(career.buyoutPrice(network))}`;
+    const buyDetails = (network) =>
+      `${stockName(network)} × ${BUYOUT_MULTIPLE} · ${label('yourMoney', 'your own money')}: ${formatMoney(career.wallet)}`;
+    switch (career.level) {
+      case VIEWER:
+        return {
+          caption: `${label('getJob', 'media is boring: get a job at')} ${home.name}`,
+          details: `→ ${levelName(EMPLOYEE)} · ${label('wage', 'wage')} ${perTurn(EMPLOYEE_WAGE)} + ${formatMoney(GOOD_PHOTO_BONUS)} ${label('perGoodPhoto', 'a good photo')}`,
+          enabled: true,
+          press: () => economy.getJob(),
+        };
+      case EMPLOYEE:
+        return {
+          caption: `${label('goodPhotos', 'good photos')} ${career.goodPhotos}/${GOOD_PHOTOS_FOR_HOST} → ${levelName(HOST)}`,
+          details: label('goodPhotoInfo', 'a good photo draws a crowd to the TV'),
+          enabled: false,
+          done: career.progress,
+        };
+      case HOST:
+        return {
+          caption: `${buy(home)} → ${levelName(OWNER)}`,
+          details: buyDetails(home),
+          enabled: career.canBuy(home),
+          done: career.progress,
+          press: () => economy.buyControl(home),
+        };
+      case OWNER:
+        return {
+          caption: `${formatMoney(career.wallet)} / ${formatMoney(INVESTOR_WEALTH)} → ${levelName(INVESTOR)}`,
+          details: label('richEnough', 'get rich enough, and you become an investor'),
+          enabled: false,
+          done: career.progress,
+        };
+      default: {
+        const target = career.selected;
+        if (!target || career.controlled.has(target))
+          return {
+            caption: label('pickNetwork', 'click a network: set its agenda, or buy it'),
+            enabled: false,
+          };
+        return {
+          caption: buy(target),
+          details: buyDetails(target),
+          enabled: career.canBuy(target),
+          press: () => economy.buyControl(target),
+        };
+      }
+    }
+  };
+  const nextButton = hudButton(
+    YOU_X,
+    NEXT_TOP,
+    YOU_WIDTH,
+    NEXT_HEIGHT,
+    () => {
+      const step = nextStep();
+      return {
+        message: `${step.caption}${step.details ? ` · ${step.details}` : ''}`,
+        color: step.enabled ? COLORS.gain : COLORS.text,
+      };
+    },
+    () => nextStep().press?.(),
+  );
+
+  // Framing: a cell per group, with how your network casts it (a gauge from
+  // aggressor, on the left, to victim, on the right) and arrows to recast it.
+  const spins = () => career.setsNarrative(economy.player);
+  const describeFraming = (g, direction) => () => {
+    if (!spins()) return unlocksAt(HOST);
+    const network = economy.player;
+    const now = network.framing[g];
+    const after = shiftFraming([...network.framing], g, direction)[g];
+    const people = percent(economy.groupShares[g]);
+    const viewers = percent(economy.audienceMixOf(network)[g]);
+    return {
+      message:
+        `${groupName(g)} ${people} · ${label('viewers', 'viewers')} ${viewers} · ` +
         `${label('youCast', 'you cast them as')}: ${castName(now)} → ${castName(after)}`,
       color: direction > 0 ? COLORS.gain : COLORS.loss,
     };
@@ -211,16 +470,20 @@ export function Hud(economy) {
       makeButton(button, {
         over: () => hover(describer),
         out: () => unhover(describer),
-        press: () => economy.shiftFraming(economy.player, g, direction),
+        press: () => {
+          if (spins()) economy.shiftFraming(economy.player, g, direction);
+        },
       });
-      return { direction, highlight, describer };
+      return { button, highlight, describer };
     });
     return { g, cell, background, gauge, arrows };
   });
   framingCells.forEach(({ cell }) => g.addChild(cell));
 
   const drawFraming = () => {
-    for (const { g: group, background, gauge, arrows } of framingCells) {
+    const unlocked = spins();
+    for (const { g: group, cell, background, gauge, arrows } of framingCells) {
+      cell.alpha = unlocked ? 1 : 0.35;
       const f = economy.player.framing[group];
       background.clear();
       background
@@ -229,16 +492,17 @@ export function Hud(economy) {
       const centre = CELL_WIDTH / 2;
       const half = (CELL_WIDTH - 2 * ARROW_WIDTH) / 2 - 1;
       gauge.clear();
-      gauge.circle(centre, 8, 5).fill({ color: GROUPS[group].color });
-      gauge.rect(centre - half, 17, 2 * half, 4).fill({ color: 0xffffff, alpha: 0.15 });
+      gauge.circle(centre, 7, 5).fill({ color: GROUPS[group].color });
+      gauge.rect(centre - half, 16, 2 * half, 4).fill({ color: 0xffffff, alpha: 0.15 });
       if (Math.abs(f) > 0.01)
         gauge
-          .rect(f > 0 ? centre : centre + f * half, 17, Math.abs(f) * half, 4)
+          .rect(f > 0 ? centre : centre + f * half, 16, Math.abs(f) * half, 4)
           .fill({ color: f > 0 ? VICTIM_COLOR : AGGRESSOR_COLOR });
-      gauge.rect(centre - 0.5, 15, 1, 8).fill({ color: 0xffffff, alpha: 0.5 });
-      for (const { highlight, describer } of arrows) {
+      gauge.rect(centre - 0.5, 14, 1, 8).fill({ color: 0xffffff, alpha: 0.5 });
+      for (const { button, highlight, describer } of arrows) {
+        button.cursor = unlocked ? 'pointer' : 'default';
         highlight.clear();
-        if (describe === describer)
+        if (unlocked && describe === describer)
           highlight
             .roundRect(0, 0, ARROW_WIDTH, FRAMING_HEIGHT, 5)
             .fill({ color: 0xffffff, alpha: 0.25 });
@@ -246,62 +510,119 @@ export function Hud(economy) {
     }
   };
 
-  // Investments: a button each for engagement & quality
-  const maxedOut = (kind) =>
-    kind === 'quality' && economy.subscriberShare(economy.player) >= MAX_SUBSCRIBER_SHARE;
+  // Investments: engagement, quality & hosts (with your network's money, as its owner)
+  const runs = () => career.runs(economy.player);
   const describeInvestment = (kind) => () => {
-    const player = economy.player;
-    const level = player[kind];
+    if (!runs())
+      return career.level < OWNER
+        ? unlocksAt(OWNER)
+        : {
+            message: label('ownManagement', 'its own management spends its money'),
+            color: COLORS.dim,
+          };
+    const network = economy.player;
+    const level = network[kind];
     const name = `${label(kind, kind)} ${level}`;
-    if (maxedOut(kind)) return { message: `${name}: max` };
+    if (economy.maxedOut(network, kind)) return { message: `${name}: max` };
     const effect =
       kind === 'engagement'
         ? `+${ENGAGEMENT_PULL_PER_LEVEL} ${label('buzz', 'buzz')}, ${label('steady', 'steady')}`
-        : `${label('subscribers', 'subscribers')} ${percent(economy.subscriberShare(player))} → ${percent(
-            Math.min(MAX_SUBSCRIBER_SHARE, (level + 1) * SUBSCRIBERS_PER_QUALITY_LEVEL),
-          )}`;
+        : kind === 'quality'
+          ? `${label('subscribers', 'subscribers')} ${percent(economy.subscriberShare(network))} → ${percent(
+              Math.min(MAX_SUBSCRIBER_SHARE, (level + 1) * SUBSCRIBERS_PER_QUALITY_LEVEL),
+            )}`
+          : `${label('hostInfo', 'another photo a turn, saying what you tell them')} (${perTurn(PHOTO_COST)})`;
     return {
-      message: `${name} → ${level + 1}: ${effect}`,
-      color: economy.canInvest(player, kind) ? COLORS.gain : COLORS.loss,
+      message: `${name} → ${level + 1}: ${effect} · ${formatMoney(economy.investPrice(network, kind))}`,
+      color: economy.canInvest(network, kind) ? COLORS.gain : COLORS.loss,
     };
   };
-  const investButtons = ['engagement', 'quality'].map((kind, i) => {
-    const button = new Container();
-    const background = new Graphics();
-    button.addChild(background);
-    button.x = YOU_X;
-    button.y = INVEST_TOP + i * (INVEST_HEIGHT + 6);
-    button.hitArea = new Rectangle(0, 0, YOU_WIDTH, INVEST_HEIGHT);
-    g.addChild(button);
-    const caption = makeText('', font(13), { fill: COLORS.text });
-    caption.anchor.set(0.5);
-    caption.x = YOU_WIDTH / 2;
-    caption.y = INVEST_HEIGHT / 2;
-    button.addChild(caption);
-    const describer = describeInvestment(kind);
-    makeButton(button, {
-      over: () => hover(describer),
-      out: () => unhover(describer),
-      press: () => {
-        if (!economy.invest(economy.player, kind)) bounce(caption);
-      },
-    });
-    return { kind, background, caption, describer };
-  });
-
+  const SHORT = { engagement: 'engage', quality: 'quality', hosts: 'host' };
+  const investButtons = ['engagement', 'quality', 'hosts'].map((kind, i) => ({
+    kind,
+    button: hudButton(
+      YOU_X + i * (INVEST_WIDTH + BUTTON_GAP),
+      INVEST_TOP,
+      INVEST_WIDTH,
+      INVEST_HEIGHT,
+      describeInvestment(kind),
+      () => economy.invest(economy.player, kind),
+    ),
+  }));
   const drawInvestments = () => {
-    const player = economy.player;
-    for (const { kind, background, caption, describer } of investButtons) {
-      const affordable = economy.canInvest(player, kind);
-      background.clear();
-      background
-        .roundRect(0, 0, YOU_WIDTH, INVEST_HEIGHT, 5)
-        .fill({ color: 0xffffff, alpha: describe === describer && affordable ? 0.3 : 0.12 });
-      caption.text = maxedOut(kind)
-        ? `${label(kind, kind)} ${player[kind]} · max`
-        : `+ ${label(kind, kind)} ${player[kind] + 1} · ${formatMoney(economy.investPrice(player, kind))}`;
-      caption.style.fill = affordable ? COLORS.text : COLORS.dim;
+    const network = economy.player;
+    for (const { kind, button } of investButtons) {
+      const short = label(`${kind}Short`, SHORT[kind]);
+      button.draw({
+        caption: economy.maxedOut(network, kind)
+          ? `${short} max`
+          : `+ ${short} ${dollars(economy.investPrice(network, kind))}`,
+        enabled: runs() && economy.canInvest(network, kind),
+      });
     }
+  };
+
+  // What else your level lets you do: up to two buttons, or a line about your pay
+  const actionsNow = () => {
+    const home = career.home;
+    if (career.level === VIEWER)
+      return [
+        {
+          caption: `↗ ${label('share', 'share')} +${SHARE_BUZZ} ${label('buzz', 'buzz')}`,
+          enabled: !career.sharedThisTurn,
+          press: () => economy.share(),
+          describe: () => ({
+            message: `${label('share', 'share')} ${home.name}: +${SHARE_BUZZ} ${label('buzz', 'buzz')} (${label('onceATurn', 'once a turn')})`,
+          }),
+        },
+        {
+          caption: `${career.premium ? '★ ' : ''}${label('premium', 'premium')} ${perTurn(PREMIUM_PRICE)}`,
+          enabled: career.premium || career.wallet >= PREMIUM_PRICE,
+          color: career.premium ? COLORS.gain : COLORS.text,
+          press: () => economy.setPremium(!career.premium),
+          describe: () => ({
+            message: `${label('premium', 'premium')} ${home.name}, ${perTurn(PREMIUM_PRICE)} · ${label('premiumInfo', PREMIUM_INFO)}`,
+          }),
+        },
+      ];
+    if (career.level >= OWNER) {
+      const network = economy.player;
+      return [
+        {
+          caption: `${label('dividend', 'take a dividend')} ${dollars(DIVIDEND)}`,
+          enabled: economy.canTakeDividend(network),
+          press: () => economy.takeDividend(network),
+          describe: () => ({
+            message: `${label('dividend', 'take a dividend')}: ${formatMoney(DIVIDEND)} ${label('outOf', 'out of')} ${network.name} (${formatMoney(network.money)})`,
+          }),
+        },
+      ];
+    }
+    return [];
+  };
+  const actions = [0, 1].map((i) =>
+    hudButton(
+      YOU_X + i * (ACTION_WIDTH + BUTTON_GAP),
+      ACTION_TOP,
+      ACTION_WIDTH,
+      ACTION_HEIGHT,
+      () => actionsNow()[i]?.describe?.() ?? null,
+      () => actionsNow()[i]?.press?.(),
+    ),
+  );
+  const payText = text(12, COLORS.dim, YOU_X, ACTION_TOP + 3);
+  const drawActions = () => {
+    const now = actionsNow();
+    actions.forEach((button, i) =>
+      button.draw(now[i] ? { ...now[i], visible: true } : { caption: '', visible: false }),
+    );
+    // Employees & hosts: what they're paid
+    payText.text =
+      career.level === EMPLOYEE
+        ? `${label('wage', 'wage')} ${perTurn(EMPLOYEE_WAGE)} · +${formatMoney(GOOD_PHOTO_BONUS)} ${label('perGoodPhoto', 'a good photo')}`
+        : career.level === HOST
+          ? `${label('wage', 'wage')} ${perTurn(HOST_WAGE)} · +${formatMoney(HOST_BONUS_PER_WATCHER)} ${label('perWatcher', 'a watcher')}`
+          : '';
   };
 
   /* ---------- Column 2: the networks ---------- */
@@ -312,9 +633,8 @@ export function Hud(economy) {
   const bars = new Graphics();
   g.addChild(bars);
 
-  // Hovering a network's row: who it casts as victims & aggressors
+  // Hovering a network's row: who it casts as victims & aggressors (and, from the inside, its numbers)
   const describeNetwork = (network) => () => {
-    const name = network.isPlayer ? label('you', 'YOU') : network.name;
     const byPortrayal = GROUPS.map((_, i) => i).sort(
       (a, b) => network.framing[b] - network.framing[a],
     );
@@ -323,10 +643,17 @@ export function Hud(economy) {
         .filter((i) => test(network.framing[i]))
         .map(groupName)
         .join(', ') || '–';
+    const click =
+      career.level === VIEWER && network !== career.home
+        ? ` · ${label('clickToWatch', 'click to watch')}`
+        : '';
+    const numbers = insider()
+      ? ` · ${stockName(network)} · ${label('subscribers', 'subscribers')} ${formatMillions(economy.subscribersOf(network))}`
+      : '';
     return {
       message:
-        `${name} · ${label('victim', 'victim')}: ${list((f) => f >= 0.1)} · ` +
-        `${label('aggressor', 'aggressor')}: ${list((f) => f <= -0.1)}`,
+        `${network.name} · ${label('victim', 'victim')}: ${list((f) => f >= 0.1)} · ` +
+        `${label('aggressor', 'aggressor')}: ${list((f) => f <= -0.1)}${numbers}${click}`,
     };
   };
 
@@ -334,34 +661,51 @@ export function Hud(economy) {
     const y = ROWS_TOP + i * ROW_HEIGHT;
     const fill = network ? COLORS.text : COLORS.dim;
     const name = text(13, fill, ROWS_X, y);
-    name.text = !network
-      ? label('tunedOut', 'tuned out')
-      : network.isPlayer
-        ? `★ ${label('you', 'YOU')}`
-        : network.name;
-    if (network?.isPlayer) name.style.fontWeight = 'bold';
+    if (!network) name.text = label('tunedOut', 'tuned out');
     const viewers = text(13, fill, VIEWERS_RIGHT, y, 1);
     const levels = network ? text(11, COLORS.dim, LEVELS_X, y + 2) : null;
     const money = network ? text(13, fill, MONEY_RIGHT, y, 1) : null;
+    let hit = null;
     if (network) {
-      const hit = new Container();
-      hit.hitArea = new Rectangle(ROWS_X, y, MONEY_RIGHT - ROWS_X, ROW_HEIGHT);
-      hoverable(hit, describeNetwork(network));
+      // Click a row: as a viewer, to watch it; as an investor, to pick it
+      hit = new Container();
+      hit.hitArea = new Rectangle(ROWS_X - 4, y, MONEY_RIGHT - ROWS_X + 8, ROW_HEIGHT);
+      const describer = describeNetwork(network);
+      makeButton(hit, {
+        over: () => hover(describer),
+        out: () => unhover(describer),
+        press: () => {
+          if (career.level === VIEWER) economy.watch(network);
+          else if (career.level === INVESTOR) economy.select(network);
+        },
+      });
       g.addChild(hit);
     }
-    return { network, viewers, levels, money, y };
+    return { network, name, viewers, levels, money, hit, y };
   });
 
   const drawRows = () => {
     bars.clear();
-    for (const { network, viewers, levels, money, y } of rowTexts) {
-      if (levels) levels.text = `e${network.engagement} q${network.quality}`;
+    const clickable = career.level === VIEWER || career.level === INVESTOR;
+    const inside = insider();
+    for (const { network, name, viewers, levels, money, hit, y } of rowTexts) {
+      if (network) {
+        hit.cursor = clickable ? 'pointer' : 'default';
+        // ★ networks you control, ▶ the one you watch or work for
+        const mark = career.controlled.has(network) ? '★ ' : network === career.home ? '▶ ' : '';
+        name.text = `${mark}${network.name}`;
+        name.style.fontWeight = network === career.home ? 'bold' : 'normal';
+        // Highlight the network your controls act on (and, as an investor, the one you picked)
+        if (network === economy.player || network === career.selected)
+          bars
+            .roundRect(ROWS_X - 4, y, MONEY_RIGHT - ROWS_X + 8, ROW_HEIGHT - 1, 4)
+            .fill({ color: 0xffffff, alpha: network === economy.player ? 0.1 : 0.05 });
+        levels.text = inside ? `e${network.engagement} q${network.quality} h${network.hosts}` : '';
+        money.text = inside ? formatMoney(network.money) : '–';
+        money.style.fill = inside && network.money < 0 ? COLORS.loss : COLORS.text;
+      }
       const count = economy.viewersOf(network);
       viewers.text = formatMillions(count);
-      if (money) {
-        money.text = formatMoney(network.money);
-        money.style.fill = network.money < 0 ? COLORS.loss : COLORS.text;
-      }
       const share = count / economy.population;
       bars.rect(BAR_X, y + 4, BAR_WIDTH, 9).fill({ color: 0xffffff, alpha: 0.12 });
       bars
@@ -423,12 +767,13 @@ export function Hud(economy) {
     });
   };
 
-  /* ---------- Column 3: ideology ---------- */
+  /* ---------- Column 3: the country ---------- */
 
-  // How the country spreads from left to right (a histogram), where each
-  // network's slant sits on it, and buttons to lean your news left or right.
-  const ideologyText = text(13, COLORS.dim, IDEOLOGY_X, 6);
-  const polarizationText = text(13, COLORS.dim, IDEOLOGY_X, 24);
+  // The population; how the country spreads from left to right (a histogram),
+  // where each network's slant sits on it, and buttons to lean your news left or right.
+  const populationText = text(12, COLORS.dim, IDEOLOGY_X, 4);
+  const ideologyText = text(12, COLORS.dim, IDEOLOGY_X, 19);
+  const polarizationText = text(12, COLORS.dim, IDEOLOGY_X, 33);
   const HISTOGRAM_LEFT = IDEOLOGY_X + LEAN_BUTTON + 6;
   const HISTOGRAM_WIDTH = IDEOLOGY_WIDTH - 2 * (LEAN_BUTTON + 6);
   const histogram = new Graphics();
@@ -443,10 +788,11 @@ export function Hud(economy) {
     return leftRight(positions);
   };
   const describeLean = (direction) => () => {
+    if (!spins()) return unlocksAt(HOST);
     const key = direction < 0 ? 'left' : 'right';
     const now = slantName(economy.slantOf(economy.player));
     return {
-      message: `${label(key, key)}: ${label('slant', 'your slant')} ${now} → ${slantName(slantAfter(direction))}`,
+      message: `${label(key, key)}: ${economy.player.name} ${now} → ${slantName(slantAfter(direction))}`,
     };
   };
   const leanButtons = [-1, 1].map((direction) => {
@@ -466,14 +812,20 @@ export function Hud(economy) {
     makeButton(button, {
       over: () => hover(describer),
       out: () => unhover(describer),
-      press: () => economy.shiftSlant(economy.player, direction),
+      press: () => {
+        if (spins()) economy.shiftSlant(economy.player, direction);
+      },
     });
-    return { background, describer };
+    return { button, background, describer };
   });
 
   const drawIdeology = () => {
     const { polarization } = economy.ideology;
-    ideologyText.text = `${label('slant', 'your slant')}: ${slantName(economy.slantOf(economy.player))}`;
+    populationText.text = `${label('population', 'US population')}: ${Math.floor(
+      economy.population,
+    ).toLocaleString('en-US')}`;
+    ideologyText.text = `${economy.player.name}: ${slantName(economy.slantOf(economy.player))}`;
+    ideologyText.style.fill = hex(economy.player.color);
     polarizationText.text = `${label('polarization', 'polarization')}: ${polarization.toFixed(2)}`;
 
     histogram.clear();
@@ -500,27 +852,31 @@ export function Hud(economy) {
         .stroke({ color: 0x000000, width: 1 });
     }
 
-    for (const { background, describer } of leanButtons) {
+    const unlocked = spins();
+    for (const { button, background, describer } of leanButtons) {
+      button.alpha = unlocked ? 1 : 0.35;
+      button.cursor = unlocked ? 'pointer' : 'default';
       background.clear();
       background
         .roundRect(0, 0, LEAN_BUTTON, HISTOGRAM_HEIGHT, 5)
-        .fill({ color: 0xffffff, alpha: describe === describer ? 0.3 : 0.12 });
+        .fill({ color: 0xffffff, alpha: unlocked && describe === describer ? 0.3 : 0.12 });
     }
   };
 
   /* ---------- Drawing & changes ---------- */
 
   function redraw() {
-    moneyText.text = formatMoney(economy.money);
-    moneyText.style.fill = economy.money < 0 ? COLORS.loss : COLORS.text;
-    subscribersText.text = `${label('subscribers', 'subscribers')}: ${formatMillions(
-      economy.subscribersOf(economy.player),
-    )}`;
-    populationText.text = `${label('population', 'US population')}: ${Math.floor(
-      economy.population,
-    ).toLocaleString('en-US')}`;
+    drawLadder();
+    walletText.text = formatMoney(career.wallet);
+    walletText.style.fill = career.wallet < 0 ? COLORS.loss : COLORS.text;
+    whereText.text = where();
+    whereText.style.fill = hex(economy.player.color);
+    stockText.text = insider() ? stockName(economy.player) : `${label('stock', 'stock')} ?`;
+    stockText.style.fill = insider() ? stockColor(economy.player) : COLORS.faint;
+    nextButton.draw(nextStep());
     drawFraming();
     drawInvestments();
+    drawActions();
     drawRows();
     drawPortrayals();
     drawIdeology();
@@ -528,46 +884,68 @@ export function Hud(economy) {
   }
 
   // Your money's pop-ups appear just right of it
-  const besideMoney = () => moneyText.x + moneyText.width + 10;
+  const besideWallet = () => walletText.x + walletText.width + 10;
+  let shownLevel = career.level;
 
   economy.onChange((event, amount, network) => {
     redraw();
-    const row = rowTexts.find((r) => r.network === network);
-    if (network?.isPlayer) {
-      if (event === 'charge' || event === 'purchase') {
-        popUp(`-${formatMoney(amount)}`, COLORS.loss, besideMoney(), 8, 16);
-      } else if (event === 'payout') {
-        popUp(`+${formatMoney(amount)}`, COLORS.gain, besideMoney(), 8, 16);
-        bounce(moneyText);
-      } else if (event === 'buzz') {
-        popUp(`+${amount} ${label('buzz', 'buzz')}`, COLORS.gain, POP_UP_X, row.y);
-        bounce(row.viewers);
-      } else if (event === 'engagement' || event === 'quality') {
-        popUp(`${label(event, event)} ${amount}`, COLORS.gain, POP_UP_X, row.y);
-        bounce(row.levels);
-      }
-    } else if (network) {
-      // Rivals: next to their row, in their colour
-      const color = hex(network.color);
-      if (event === 'buzz') {
-        popUp(`+${amount} ${label('buzz', 'buzz')}`, color, POP_UP_X, row.y);
-        bounce(row.viewers);
-      } else if (event === 'payout' || event === 'purchase') {
-        bounce(row.money);
-      } else if (event === 'engagement' || event === 'quality') {
-        popUp(`${label(event, event)} ${amount}`, color, POP_UP_X, row.y);
-        bounce(row.levels);
-      }
-    } else if (event === 'population') {
+    if (event === 'wallet') {
+      if (Math.abs(amount) < 0.005) return;
+      const gain = amount > 0;
       popUp(
-        `+${amount.toLocaleString('en-US')}`,
-        COLORS.dim,
-        populationText.x + populationText.width + 8,
-        36,
-        12,
+        `${gain ? '+' : '-'}${formatMoney(Math.abs(amount))}`,
+        gain ? COLORS.gain : COLORS.loss,
+        besideWallet(),
+        WALLET_Y + 4,
+        15,
       );
+      if (gain) bounce(walletText);
+      return;
+    }
+    if (event === 'career') {
+      // A promotion!
+      if (amount !== shownLevel) {
+        shownLevel = amount;
+        const step = ladder[amount];
+        popUp(`${levelName(amount)}!`, COLORS.gain, step.x, LADDER_Y + 8, 16);
+        bounce(step);
+      }
+      return;
+    }
+    if (event === 'population') {
+      bounce(populationText);
+      return;
+    }
+    if (!network) return;
+    const row = rowTexts.find((r) => r.network === network);
+    if (!row) return;
+    const color = hex(network.color);
+    if (event === 'buzz') {
+      popUp(`+${amount} ${label('buzz', 'buzz')}`, color, POP_UP_X, row.y);
+      bounce(row.viewers);
+    } else if (['payout', 'purchase', 'charge', 'dividend'].includes(event)) {
+      if (insider()) bounce(row.money);
+    } else if (event === 'engagement' || event === 'quality' || event === 'hosts') {
+      popUp(`${label(event, event)} ${amount}`, color, POP_UP_X, row.y);
+      bounce(row.levels);
+    } else if (event === 'control') {
+      popUp(`★ ${network.name}`, COLORS.gain, POP_UP_X, row.y);
+      bounce(row.name);
+    } else if (event === 'stock' && network === economy.player && insider()) {
+      bounce(stockText);
     }
   });
+
+  // As a viewer: you watched a broadcast
+  self.watched = () => {
+    popUp(
+      `▶ ${career.home.name}`,
+      hex(career.home.color),
+      YOU_X + YOU_WIDTH - 90,
+      WALLET_Y + 30,
+      12,
+    );
+  };
 
   // Fade away when the game zooms out to "the real world"
   let hidden = false;

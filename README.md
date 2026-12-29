@@ -26,6 +26,8 @@ npm run format    # Prettier
 
 **Code layout:** `src/` holds the game as ES modules (`core/` engine, `game/` world & camera, `peeps/`, `scenes/`, `textStrings.js` for translations). `public/` holds the sprites and sounds. It uses [PixiJS](https://pixijs.com/) v8 for graphics, [Howler.js](https://howlerjs.com/) for sound and [Vite](https://vite.dev/) to build.
 
+**Career:** you start as a viewer and work your way up five levels: viewer (watch, change channel, share, pay for premium), employee (take the photos), host (cast groups as victims or aggressors, lean the news), owner (spend the network's money, hire hosts, take dividends) and investor (buy control of other networks and set their agenda). The rules and every threshold are in `src/game/Career.js`.
+
 **Strategy simulator:** `simulator/` plays the game's economy (investments, ideologies, coloured groups and the rival networks) with a scripted player, without graphics, many games at once on every CPU core. It runs the real `src/game/Economy.js`, so it's a quick way to see what a rule or constant change does to the balance.
 
 ```sh
@@ -36,7 +38,7 @@ npm run simulate -- greedy --trace                     # one game, turn by turn
 npm run simulate -- --list                             # presets & building blocks (--help for options)
 ```
 
-A strategy is how often your photos land the story (`aim`), what you buy (`spend`), how you lean your news (`slant`) and which groups you cast as victims or aggressors (`frame`). Presets and building blocks are in `simulator/strategies.js`. Win rates, ranks and money come with 95% confidence margins: if two strategies' ranges overlap, run more games (`-r`) before trusting the difference.
+The simulated player is the owner of the first network from turn one, taking its photos instead of a host. A strategy is how often your photos land the story (`aim`), what you buy (`spend`), how you lean your news (`slant`) and which groups you cast as victims or aggressors (`frame`). Presets and building blocks are in `simulator/strategies.js`. Winning means ending with the most money, or with `--rank stock`, the highest share price. Win rates, ranks, money and share prices come with 95% confidence margins: if two strategies' ranges overlap, run more games (`-r`) before trusting the difference.
 
 **Deploying:** `scripts/deploy.sh` builds the game and copies it to the production server, where nginx serves it as static files at https://game.humorforeverybody.com/ (the server, path and URL can be overridden with environment variables: see the script). It refuses to run with uncommitted changes. `scripts/deploy.sh --nginx` also installs the site's nginx config from `deploy/nginx/wbwwb.conf`; that's only needed the first time, or after changing it (then re-run `certbot --nginx -d game.humorforeverybody.com` on the server, since certbot adds HTTPS to the installed copy).
 

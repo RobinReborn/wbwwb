@@ -1,15 +1,18 @@
 /**************************************
 
 ECONOMY:
-The attention economy. You and three rival networks compete, on equal terms,
-for the viewers of a (slowly growing) country.
+The attention economy. Four networks compete, on equal terms, for the
+viewers of a (slowly growing) country. You start out watching one of them,
+and work your way up (see Career.js): until your level lets you control a
+part of your network, it runs itself, just like the rivals.
 
-It's turn-based: nothing changes between photos. Every photo you take is a turn,
-and every network plays it by the same rules:
+It's turn-based: nothing changes between turns. Every photo you take (or, as
+a viewer, every broadcast you watch) is a turn, and every network plays it
+by the same rules:
 - everyone's buzz fades a little (yesterday's news) and the population grows,
-- every network pays for a photo,
+- every network pays for its hosts' photos (and yours, if you take them),
 - a photo gains buzz for every peep it draws to the TV
-  (yours: whatever your broadcast draws; a rival's: the luck of its shot),
+  (yours: whatever your broadcast draws; a host's: the luck of their shot),
 - every network gets paid for every million viewers it holds.
 
 The country is divided into markets (regions, each with its own mix of
@@ -21,6 +24,7 @@ Networks can also invest their money (prices rise with every level):
 - engagement: a steady pull on viewers that never fades, like buzz that's
   always there. It wins over people who'd otherwise watch nothing.
 - quality: the most devoted of a network's viewers pay it a subscription.
+- hosts: another photo every turn (and another photo to pay for).
 
 People have ideologies (see Ideology.js), and prefer news that agrees with
 them: a network's pull on each person is scaled by how close its positions
@@ -28,6 +32,9 @@ are to theirs. What people watch changes what they believe, and vice versa.
 
 People also belong to coloured groups (see Groups.js), and prefer news that
 casts their group as the victim, rather than the aggressor.
+
+And every network is a listed company (see Investors.js): investors want a
+steady profit, and sell, lowering its share price, when it isn't making one.
 
 **************************************/
 
@@ -57,6 +64,20 @@ import {
   shiftFraming,
   victimhood,
 } from './Groups.js';
+import { averageProfit, closeTurn, makeStock } from './Investors.js';
+import {
+  Career,
+  DIVIDEND,
+  EMPLOYEE,
+  GOOD_PHOTOS_FOR_HOST,
+  HOST,
+  INVESTOR,
+  INVESTOR_WEALTH,
+  OWNER,
+  PREMIUM_PRICE,
+  SHARE_BUZZ,
+  VIEWER,
+} from './Career.js';
 
 // The country
 export const STARTING_POPULATION = 335_893_238; // USA, give or take
@@ -66,7 +87,7 @@ export const POPULATION_GROWTH_PER_TURN = 250_000;
 // how many there are and how the population is distributed between them,
 // e.g. [5, 3, 2] for three regions of 50%, 30% and 20%.
 export const MARKET_WEIGHTS = Array(10).fill(1);
-// Rivals only invest if they'd still have this much left over, for photos
+// Networks that run themselves only invest if they'd still have this much left over, for photos
 export const RIVAL_CASH_RESERVE = 10;
 
 // The attention economy (the same for every network)
@@ -86,15 +107,18 @@ export const SUBSCRIBERS_PER_QUALITY_LEVEL = 0.02; // of a network's viewers
 export const MAX_SUBSCRIBER_SHARE = 0.4;
 export const SUBSCRIPTION_PER_MILLION_SUBSCRIBERS = 0.5; // per turn
 export const QUALITY_BASE_PRICE = 30;
+export const HOST_BASE_PRICE = 30; // to hire another host
+export const MAX_HOSTS = 5;
 export const PRICE_GROWTH_PER_LEVEL = 1.5;
 
-// How often a rival's photo lands the story that's going on in the park.
+// How often a host's photo lands the story that's going on in the park.
 // It then draws as many watchers as that story draws for you (see storyWatchers).
 export const RIVAL_STORY_CHANCE = 0.35;
 
-// The competition (all fictional)
-// Each starts with its own slant, from -1 (left) to +1 (right); you start in the centre.
-const RIVALS = [
+// The networks (all fictional). Each starts with one host, and its own slant,
+// from -1 (left) to +1 (right). You start out watching the first.
+const NETWORKS = [
+  { name: 'Peep News', color: 0xffffff, lean: 0 },
   { name: 'Daily Gasp', color: 0xe0a030, lean: -0.6 },
   { name: 'Clickbait 24', color: 0x4fa3e0, lean: 0 },
   { name: 'Outrage Network', color: 0xb070e0, lean: 0.6 },
@@ -103,10 +127,12 @@ const RIVALS = [
 const makeNetwork = ({ lean = 0, ...props }) => ({
   positions: positionsFor(lean, 0.05), // on every issue: its slant
   framing: neutralFraming(), // each group: aggressor (-1) to victim (+1)
+  stock: makeStock(), // its share price, and the profits investors judge it on
   buzz: 0,
   money: STARTING_MONEY,
   engagement: 0, // levels invested
   quality: 0,
+  hosts: 1, // each takes a photo every turn
   ...props,
 });
 
@@ -137,17 +163,19 @@ export class Economy {
    */
   storyWatchers = 0;
 
-  /** You first, then the rivals. */
-  networks = [
-    makeNetwork({ name: null, isPlayer: true, color: 0xffffff }),
-    ...RIVALS.map((rival) => makeNetwork({ ...rival, isPlayer: false })),
-  ];
+  networks = NETWORKS.map(makeNetwork);
+
+  /** Your level, your own money, and the networks you watch, work for or control. */
+  career = new Career(this.networks[0]);
 
   /**
    * Listeners get (event, amount, network) for
    * 'charge', 'population', 'buzz', 'payout', 'purchase' (amount: the price),
-   * 'engagement' & 'quality' (amount: the new level), 'slant' (amount: -1 left or +1 right),
-   * 'framing' (amount: the group recast) and 'ideas' (beliefs & portrayals moved).
+   * 'engagement', 'quality' & 'hosts' (amount: the new level), 'slant' (amount: -1 left or +1 right),
+   * 'framing' (amount: the group recast), 'ideas' (beliefs & portrayals moved),
+   * 'stock' (amount: the share price's move, as a fraction),
+   * 'wallet' (amount: the change in your own money), 'career' (amount: your level)
+   * and 'control' (amount: the price; network: the network you bought).
    */
   #listeners = new Set();
 
@@ -159,12 +187,14 @@ export class Economy {
     for (const listener of this.#listeners) listener(event, amount, network);
   }
 
+  /** The network your controls act on (see Career: home, or focus). */
   get player() {
-    return this.networks[0];
+    return this.career.focus;
   }
 
+  /** Every other network. */
   get rivals() {
-    return this.networks.slice(1);
+    return this.networks.filter((network) => network !== this.player);
   }
 
   /** The whole country's population */
@@ -172,17 +202,24 @@ export class Economy {
     return this.markets.reduce((sum, market) => sum + market.population, 0);
   }
 
-  /** Your money */
+  /** Your own money */
   get money() {
-    return this.player.money;
+    return this.career.wallet;
   }
 
   /**
-   * You took a photo: that's a turn. The world moves on, and the rivals take
-   * their photos too. Your own buzz & pay come at the end of your broadcast
-   * (addBuzz & payout). Money may go negative: the show must go on.
+   * A turn: you took a photo (or, as a viewer, watched a broadcast). The world
+   * moves on, and every network's hosts take their photos. If you take photos,
+   * your network's buzz & pay come at the end of your broadcast (addBuzz &
+   * payout). Money may go negative: the show must go on.
    */
   takeTurn() {
+    // Investors judge every network on the turn just gone (its profit: pay, less photos)
+    if (this.turn > 0)
+      for (const network of this.networks) {
+        const change = closeTurn(network.stock);
+        if (change) this.#emit('stock', change, network);
+      }
     this.turn++;
 
     for (const network of this.networks) network.buzz *= BUZZ_KEPT_PER_TURN;
@@ -191,40 +228,180 @@ export class Economy {
       market.population += POPULATION_GROWTH_PER_TURN * market.share;
     this.#emit('population', POPULATION_GROWTH_PER_TURN);
 
-    for (const network of this.networks) this.#charge(network);
+    const { career } = this;
+    const yourPhoto = (network) => network === career.home && career.takesPhotos;
+    for (const network of this.networks)
+      this.#charge(network, network.hosts + (yourPhoto(network) ? 1 : 0));
 
-    // The rivals' photos, then their pay
-    for (const rival of this.rivals) {
-      const watchers = Math.random() < RIVAL_STORY_CHANCE ? this.storyWatchers : 0;
-      this.#addBuzz(rival, watchers);
+    // The hosts' photos, your wage, then everyone's pay (but yours, after your broadcast)
+    for (const network of this.networks) {
+      let watchers = 0;
+      for (let i = 0; i < network.hosts; i++)
+        if (Math.random() < RIVAL_STORY_CHANCE) watchers += this.storyWatchers;
+      this.#addBuzz(network, watchers);
     }
+    this.#payWages();
     this.#spreadIdeas();
-    for (const rival of this.rivals) this.#payout(rival);
+    for (const network of this.networks) if (!yourPhoto(network)) this.#payout(network);
 
-    for (const rival of this.rivals) this.#rivalSpends(rival);
+    // Networks you don't run spend for themselves
+    for (const network of this.networks) if (!career.runs(network)) this.#managementSpends(network);
+    career.sharedThisTurn = false;
   }
 
   /**
-   * Rivals spend what they can spare (keeping RIVAL_CASH_RESERVE for photos)
-   * on whichever is cheaper: engagement or quality.
+   * A network's management spends what it can spare (keeping RIVAL_CASH_RESERVE
+   * for photos) on whichever is cheapest: engagement, quality, or (if it's
+   * making enough to pay for their photos) another host.
    */
-  #rivalSpends(rival) {
+  #managementSpends(network) {
     for (;;) {
-      const options = ['engagement', 'quality']
-        .filter(
-          (kind) => kind === 'engagement' || this.subscriberShare(rival) < MAX_SUBSCRIBER_SHARE,
-        )
-        .map((kind) => ({ kind, price: this.investPrice(rival, kind) }))
+      const options = ['engagement', 'quality', 'hosts']
+        .filter((kind) => this.canInvest(network, kind, Infinity))
+        .filter((kind) => kind !== 'hosts' || averageProfit(network.stock) > 2 * PHOTO_COST)
+        .map((kind) => ({ kind, price: this.investPrice(network, kind) }))
         .sort((a, b) => a.price - b.price);
       const cheapest = options[0];
-      if (rival.money - RIVAL_CASH_RESERVE < cheapest.price || !this.invest(rival, cheapest.kind))
+      if (
+        !cheapest ||
+        network.money - RIVAL_CASH_RESERVE < cheapest.price ||
+        !this.invest(network, cheapest.kind)
+      )
         return;
     }
   }
 
-  #charge(network) {
-    network.money -= PHOTO_COST;
-    this.#emit('charge', PHOTO_COST, network);
+  #charge(network, photos) {
+    if (photos <= 0) return;
+    const cost = PHOTO_COST * photos;
+    network.money -= cost;
+    network.stock.turnProfit -= cost;
+    this.#emit('charge', cost, network);
+  }
+
+  /** Money from `network` to you (or, with no network, from your day job). */
+  #pay(network, amount) {
+    if (amount <= 0) return;
+    if (network) {
+      network.money -= amount;
+      network.stock.turnProfit -= amount; // (a wage is a cost; a dividend isn't, see takeDividend)
+    }
+    this.#earn(amount);
+  }
+
+  #earn(amount) {
+    this.career.wallet += amount;
+    this.#emit('wallet', amount, null);
+    const { career } = this;
+    if (career.level === OWNER && career.wallet >= INVESTOR_WEALTH) this.#promote(INVESTOR);
+  }
+
+  #spend(amount) {
+    this.career.wallet -= amount;
+    this.#emit('wallet', -amount, null);
+  }
+
+  #promote(level) {
+    this.career.level = level;
+    this.#emit('career', level, this.career.home);
+  }
+
+  #payWages() {
+    const { career } = this;
+    const [from, wage] = career.wage;
+    this.#pay(from, wage);
+    if (career.level === VIEWER && career.premium) {
+      if (career.wallet < PREMIUM_PRICE) {
+        career.premium = false;
+        this.#emit('career', career.level, career.home);
+      } else {
+        this.#spend(PREMIUM_PRICE);
+        career.home.money += PREMIUM_PRICE;
+        career.home.stock.turnProfit += PREMIUM_PRICE;
+      }
+    }
+  }
+
+  /* ---------- Your career (see Career.js) ---------- */
+
+  /** As a viewer: change channel. */
+  watch(network) {
+    const { career } = this;
+    if (career.level !== VIEWER || network === career.home) return;
+    career.home = career.focus = network;
+    career.premium = false; // (a subscription is to a channel)
+    this.#invalidate();
+    this.#emit('career', career.level, network);
+  }
+
+  /** As a viewer: share the story on your channel (once a turn). */
+  share() {
+    const { career } = this;
+    if (career.level !== VIEWER || career.sharedThisTurn) return false;
+    career.sharedThisTurn = true;
+    career.home.buzz += SHARE_BUZZ;
+    this.#invalidate();
+    this.#emit('buzz', SHARE_BUZZ, career.home);
+    return true;
+  }
+
+  /** As a viewer: subscribe to premium on your channel (or stop). */
+  setPremium(on) {
+    const { career } = this;
+    if (career.level !== VIEWER) return;
+    career.premium = on && career.wallet >= PREMIUM_PRICE;
+    this.#emit('career', career.level, career.home);
+  }
+
+  /** As a viewer: decide the media is boring, and get a job at the channel you watch. */
+  getJob() {
+    const { career } = this;
+    if (career.level !== VIEWER) return;
+    career.premium = false;
+    this.#promote(EMPLOYEE);
+  }
+
+  /** Buy control of a network (as a host: your own; as an investor: any). */
+  buyControl(network) {
+    const { career } = this;
+    if (!career.canBuy(network)) return false;
+    const price = career.buyoutPrice(network);
+    this.#spend(price);
+    career.controlled.add(network);
+    this.#emit('control', price, network);
+    if (career.level === HOST) this.#promote(OWNER);
+    else career.focus = network;
+    this.#emit('career', career.level, network);
+    return true;
+  }
+
+  /** Pay yourself a dividend, out of the money of a network you control. */
+  canTakeDividend(network) {
+    return this.career.controlled.has(network) && network.money >= DIVIDEND;
+  }
+
+  takeDividend(network) {
+    if (!this.canTakeDividend(network)) return false;
+    network.money -= DIVIDEND;
+    this.#emit('dividend', DIVIDEND, network);
+    this.#earn(DIVIDEND);
+    return true;
+  }
+
+  /** As an investor: pick a network, to set its agenda (if you control it) or buy it. */
+  select(network) {
+    const { career } = this;
+    if (career.level !== INVESTOR) return;
+    career.selected = network;
+    if (career.controlled.has(network)) career.focus = network;
+    this.#emit('career', career.level, network);
+  }
+
+  /** Start straight at a level (for the simulator): at owner and up, you control your network. */
+  startCareerAt(level) {
+    const { career } = this;
+    career.level = level;
+    if (level >= OWNER) career.controlled.add(career.home);
   }
 
   #addBuzz(network, watchers) {
@@ -241,6 +418,7 @@ export class Economy {
       (this.subscribersOf(network) / 1e6) * SUBSCRIPTION_PER_MILLION_SUBSCRIBERS;
     if (earnings < 0.005) return;
     network.money += earnings;
+    network.stock.turnProfit += earnings;
     this.#emit('payout', earnings, network);
   }
 
@@ -432,16 +610,25 @@ export class Economy {
     return Math.floor(this.viewersOf(network) * this.subscriberShare(network));
   }
 
-  /** The price of a network's next level of 'engagement' or 'quality'. */
+  /** The price of a network's next level of 'engagement' or 'quality', or next host. */
   investPrice(network, kind) {
+    if (kind === 'hosts')
+      return Math.round(HOST_BASE_PRICE * PRICE_GROWTH_PER_LEVEL ** Math.max(0, network.hosts - 1));
     const base = kind === 'engagement' ? ENGAGEMENT_BASE_PRICE : QUALITY_BASE_PRICE;
     return Math.round(base * PRICE_GROWTH_PER_LEVEL ** network[kind]);
   }
 
-  /** Whether `network` could invest in another level of `kind` right now. */
-  canInvest(network, kind) {
-    if (kind === 'quality' && this.subscriberShare(network) >= MAX_SUBSCRIBER_SHARE) return false;
-    return network.money >= this.investPrice(network, kind);
+  /** Whether `kind` is maxed out for `network`. */
+  maxedOut(network, kind) {
+    if (kind === 'quality') return this.subscriberShare(network) >= MAX_SUBSCRIBER_SHARE;
+    if (kind === 'hosts') return network.hosts >= MAX_HOSTS;
+    return false;
+  }
+
+  /** Whether `network` could invest in another level of `kind` right now (with `money`). */
+  canInvest(network, kind, money = network.money) {
+    if (this.maxedOut(network, kind)) return false;
+    return money >= this.investPrice(network, kind);
   }
 
   /** Invest in another level of 'engagement' or 'quality'. Returns whether it could. */
@@ -465,14 +652,22 @@ export class Economy {
     return this.viewersOf(this.player);
   }
 
-  /** Your broadcast drew `watchers` peeps to the TV. */
+  /**
+   * Your broadcast drew `watchers` peeps to the TV: buzz for your network,
+   * and (as an employee or host) a bonus, and maybe a promotion.
+   */
   addBuzz(watchers) {
-    this.#addBuzz(this.player, watchers);
+    const { career } = this;
+    this.#addBuzz(career.home, watchers);
+    if (watchers <= 0 || !career.takesPhotos) return;
+    career.goodPhotos++;
+    this.#pay(career.home, career.bonusFor(watchers));
+    if (career.level === EMPLOYEE && career.goodPhotos >= GOOD_PHOTOS_FOR_HOST) this.#promote(HOST);
   }
 
-  /** Get paid for the viewers you hold right now. */
+  /** Your network gets paid for the viewers it holds right now. */
   payout() {
-    this.#payout(this.player);
+    this.#payout(this.career.home);
   }
 }
 

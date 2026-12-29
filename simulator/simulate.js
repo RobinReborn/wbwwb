@@ -24,6 +24,7 @@ import { availableParallelism } from 'node:os';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import * as E from '../src/game/Economy.js';
 import { GROUPS } from '../src/game/Groups.js';
+import { OWNER } from '../src/game/Career.js';
 import { PRESETS, SPEND, SLANT, FRAME, parseStrategy } from './strategies.js';
 
 // The park's stories, as "watchers x turns": the game's own stages in order
@@ -56,6 +57,7 @@ const snapshot = (e, turn) => ({
   networks: e.networks.map((n) => ({
     name: n.name ?? 'YOU',
     money: n.money,
+    stock: n.stock.price,
     viewers: e.viewersOf(n),
     subscribers: e.subscribersOf(n),
     framing: [...n.framing],
@@ -75,6 +77,10 @@ function playGame({ strategy: spec, seed, turns, story, traceEvery = 0 }) {
   const strategy = parseStrategy(spec);
   const stories = parseStory(story);
   const e = new E.Economy();
+  // You play as the owner of the first network, from the start (see Career.js),
+  // taking its photos yourself, in place of a host: like a rival, one photo a turn
+  e.startCareerAt(OWNER);
+  e.player.hosts = 0;
   const trace = traceEvery ? [snapshot(e, 0)] : null;
   for (let turn = 1; turn <= turns; turn++) {
     // Between photos: lean, then spend
@@ -139,9 +145,10 @@ const sparkline = (values) => {
   return values.map((v) => SPARKS[Math.round((v / top) * (SPARKS.length - 1))]).join('');
 };
 
-function summarize(name, finals) {
+function summarize(name, finals, rankBy) {
   const you = finals.map((f) => f.networks[0]);
-  const rank = (f) => 1 + f.networks.slice(1).filter((n) => n.money > f.networks[0].money).length;
+  const rank = (f) =>
+    1 + f.networks.slice(1).filter((n) => n[rankBy] > f.networks[0][rankBy]).length;
   const rivals = (key) => finals.map((f) => average(f.networks.slice(1).map((n) => n[key])));
   return {
     strategy: name,
@@ -152,6 +159,9 @@ function summarize(name, finals) {
     money: average(you.map((n) => n.money)),
     moneyMargin: margin(you.map((n) => n.money)),
     rivalMoney: average(rivals('money')),
+    stock: average(you.map((n) => n.stock)),
+    stockMargin: margin(you.map((n) => n.stock)),
+    rivalStock: average(rivals('stock')),
     viewers: average(you.map((n) => n.viewers)),
     rivalViewers: average(rivals('viewers')),
     subscribers: average(you.map((n) => n.subscribers)),
@@ -175,6 +185,8 @@ function printTable(rows) {
     ['rank', (r) => `${r.averageRank.toFixed(2)} ±${r.rankMargin.toFixed(2)}`],
     ['money', (r) => `${money(r.money)} ±$${Math.round(r.moneyMargin).toLocaleString('en-US')}`],
     ['rivals $', (r) => money(r.rivalMoney)],
+    ['stock', (r) => `$${r.stock.toFixed(2)} ±${r.stockMargin.toFixed(2)}`],
+    ['rivals stk', (r) => `$${r.rivalStock.toFixed(2)}`],
     ['viewers', (r) => millions(r.viewers)],
     ['rivals', (r) => millions(r.rivalViewers)],
     ['subs', (r) => millions(r.subscribers)],
@@ -205,7 +217,7 @@ function printTrace(name, trace) {
     const nets = s.networks
       .map(
         (n) =>
-          `${n.name.slice(0, 8).padEnd(8)} ${money(n.money).padStart(7)} ${millions(n.viewers).padStart(5)} ` +
+          `${n.name.slice(0, 8).padEnd(8)} ${money(n.money).padStart(7)} $${n.stock.toFixed(2).padStart(6)} ${millions(n.viewers).padStart(5)} ` +
           `e${n.engagement} q${n.quality} ${signed(n.slant)} ${framing(n.framing)}`,
       )
       .join(' │ ');
@@ -228,6 +240,7 @@ const { values: options, positionals } = parseArgs({
     trace: { type: 'boolean', default: false },
     every: { type: 'string', default: '20' },
     json: { type: 'boolean', default: false },
+    rank: { type: 'string', default: 'money' },
     workers: { type: 'string', default: String(availableParallelism()) },
     list: { type: 'boolean', short: 'l', default: false },
     help: { type: 'boolean', short: 'h', default: false },
@@ -247,6 +260,7 @@ Options:
       --story S     the park's story sizes, as watchers x turns (default ${DEFAULT_STORY})
       --trace       play one game of the first strategy, and show it turn by turn
       --every N     with --trace, show every N turns (default 20)
+      --rank R      who wins: the most 'money' (default) or the highest 'stock' price
       --json        print the results as JSON
       --workers N   how many games to play at once (default: CPU cores)
   -l, --list        list the presets and building blocks`);
@@ -269,6 +283,10 @@ if (options.list) {
   process.exit(0);
 }
 
+if (!['money', 'stock'].includes(options.rank)) {
+  console.error(`--rank must be money or stock, not "${options.rank}"`);
+  process.exit(1);
+}
 const turns = Number(options.turns);
 const runs = Number(options.runs);
 const seed = Number(options.seed);
@@ -323,7 +341,7 @@ await Promise.all(
 if (process.stderr.isTTY) process.stderr.write('\r\x1b[K');
 
 const rows = strategies
-  .map((name, s) => summarize(name, finals.slice(s * runs, (s + 1) * runs)))
+  .map((name, s) => summarize(name, finals.slice(s * runs, (s + 1) * runs), options.rank))
   .sort((a, b) => b.winRate - a.winRate || b.money - a.money);
 
 if (options.json) {
@@ -333,6 +351,7 @@ if (options.json) {
   console.log(
     `\n${runs} games of ${turns} turns per strategy, seeds ${seed}–${seed + runs - 1}, ` +
       `in ${((Date.now() - started) / 1000).toFixed(1)}s. ` +
+      `Winning is having the most ${options.rank}; ` +
       `"rivals" columns average the three rival networks; a fair win rate is 25%.\n` +
       `Margins are 95% confidence: strategies whose ranges overlap may not really differ ` +
       `(more --runs narrows them).`,

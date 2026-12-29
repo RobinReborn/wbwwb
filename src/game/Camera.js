@@ -90,6 +90,12 @@ export function Camera(scene, options) {
       self.y = pos.y;
     },
     press: function () {
+      // As a viewer, you don't take photos: a click watches the next broadcast
+      if (!self.onDuty()) {
+        scene.watchBroadcast?.();
+        return;
+      }
+
       // ONLY ONCE. FREEZE.
       if (self.frozen) return;
       if (!options.streaming) {
@@ -200,8 +206,12 @@ export function Camera(scene, options) {
     self.graphics.x = self.x;
     self.graphics.y = self.y;
   };
+  // Whether you're taking photos (in the game: only once you've got a job, see Career.js)
+  self.onDuty = () => !scene.economy || scene.economy.career.takesPhotos;
+
   self.update = function () {
     if (!self.frozen) self.updatePosition();
+    self.graphics.renderable = self.onDuty();
   };
 
   // And that's all she wrote.
