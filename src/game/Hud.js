@@ -230,7 +230,7 @@ export function Hud(economy) {
   };
 
   // A button: a caption on a rounded box, that can be locked (dimmed) or hidden
-  const hudButton = (x, y, width, height, describer, press) => {
+  const hudButton = (x, y, width, height, describer, press, parent = g) => {
     const button = new Container();
     const background = new Graphics();
     const progress = new Graphics(); // how far along, for the next step up
@@ -243,7 +243,7 @@ export function Hud(economy) {
     caption.x = width / 2;
     caption.y = height / 2;
     button.addChild(caption);
-    g.addChild(button);
+    parent.addChild(button);
     let enabled = true;
     makeButton(button, {
       over: () => hover(describer),
@@ -282,12 +282,22 @@ export function Hud(economy) {
   /* ---------- Column 1: you ---------- */
 
   // The ladder: viewer › employee › host › owner › investor
+  // (click a level you've reached to switch to it)
   const ladder = LEVELS.map((level, i) => {
     const step = text(11, COLORS.faint, 0, LADDER_Y);
     step.text = levelName(i);
-    hoverable(step, () => ({
-      message: `${i + 1}. ${levelName(i)}: ${label(`levelDoes_${level}`, LEVEL_DOES[level])}`,
-    }));
+    const describer = () => ({
+      message:
+        `${i + 1}. ${levelName(i)}: ${label(`levelDoes_${level}`, LEVEL_DOES[level])}` +
+        (i !== career.level && i <= career.reached
+          ? ` · ${label('clickToSwitch', 'click to switch')}`
+          : ''),
+    });
+    makeButton(step, {
+      over: () => hover(describer),
+      out: () => unhover(describer),
+      press: () => economy.switchLevel(i),
+    });
     return step;
   });
   const ladderGaps = LEVELS.slice(1).map(() => {
@@ -299,8 +309,9 @@ export function Hud(economy) {
     let x = YOU_X;
     ladder.forEach((step, i) => {
       step.style.fill =
-        i === career.level ? COLORS.text : i < career.level ? COLORS.gain : COLORS.faint;
+        i === career.level ? COLORS.text : i <= career.reached ? COLORS.gain : COLORS.faint;
       step.style.fontWeight = i === career.level ? 'bold' : 'normal';
+      step.cursor = i !== career.level && i <= career.reached ? 'pointer' : 'default';
       step.x = x;
       x += step.width + 4;
       if (ladderGaps[i]) {
@@ -373,6 +384,18 @@ export function Hud(economy) {
       `${label('buyControl', 'buy control of')} ${network.name} · ${formatMoney(career.buyoutPrice(network))}`;
     const buyDetails = (network) =>
       `${stockName(network)} × ${BUYOUT_MULTIPLE} · ${label('yourMoney', 'your own money')}: ${formatMoney(career.wallet)}`;
+    if (career.reached > career.level) {
+      const up = career.level + 1;
+      const backToWork = career.level === VIEWER && career.employer;
+      return {
+        caption: backToWork
+          ? `↑ ${label('backToWork', 'back to work at')} ${career.employer.name}`
+          : `↑ ${label('backTo', 'back to')}: ${levelName(up)}`,
+        details: label(`levelDoes_${LEVELS[up]}`, LEVEL_DOES[LEVELS[up]]),
+        enabled: true,
+        press: () => (backToWork ? economy.getJob() : economy.switchLevel(up)),
+      };
+    }
     switch (career.level) {
       case VIEWER:
         return {
@@ -864,10 +887,29 @@ export function Hud(economy) {
   const mWallet = mText(28, COLORS.text, YOU_X, 24);
   const mWhere = mText(14, COLORS.text, YOU_X, 62);
   const mPay = mText(12, COLORS.dim, YOU_X, 84);
-  const mProgress = new Graphics();
-  manager.addChild(mProgress);
-  const mProgressText = mText(12, COLORS.text, YOU_X + YOU_WIDTH / 2, 114, 0.5);
-  mProgressText.anchor.y = 0.5;
+  // How far to host (or, if you've been one, a button back to it), and a way out
+  const backUp = () => career.reached > EMPLOYEE;
+  const mProgress = hudButton(
+    YOU_X,
+    104,
+    YOU_WIDTH,
+    20,
+    () => (backUp() ? { message: label('levelDoes_host', LEVEL_DOES.host) } : null),
+    () => economy.switchLevel(HOST),
+    manager,
+  );
+  const describeQuit = () => ({
+    message: `${levelName(VIEWER)}: ${label('levelDoes_viewer', LEVEL_DOES.viewer)}`,
+  });
+  const mQuit = hudButton(
+    YOU_X,
+    130,
+    YOU_WIDTH,
+    18,
+    describeQuit,
+    () => economy.switchLevel(VIEWER),
+    manager,
+  );
 
   // The manager: a peep with a headset, and a speech bubble
   const MANAGER_X = ROWS_X + 34;
@@ -952,18 +994,26 @@ export function Hud(economy) {
   };
   const drawManager = () => {
     const home = career.home;
-    mLevel.text = `${levelName(EMPLOYEE)} · ${levelName(HOST)} ${label('next', 'next')}`;
+    mLevel.text = backUp()
+      ? levelName(EMPLOYEE)
+      : `${levelName(EMPLOYEE)} · ${levelName(HOST)} ${label('next', 'next')}`;
     mWallet.text = formatMoney(career.wallet);
     mWhere.text = `${label('worksAt', 'at')} ${home.name}`;
     mWhere.style.fill = hex(home.color);
     mPay.text = `${label('wage', 'wage')} ${perTurn(EMPLOYEE_WAGE)} · +${formatMoney(GOOD_PHOTO_BONUS)} ${label('perGoodPhoto', 'a good photo')}`;
-    mProgress.clear();
-    mProgress.roundRect(YOU_X, 104, YOU_WIDTH, 20, 5).fill({ color: 0xffffff, alpha: 0.1 });
-    if (career.progress > 0)
-      mProgress
-        .roundRect(YOU_X, 104, Math.max(10, YOU_WIDTH * career.progress), 20, 5)
-        .fill({ color: VICTIM_COLOR, alpha: 0.3 });
-    mProgressText.text = `${label('goodPhotos', 'good photos')} ${career.goodPhotos}/${GOOD_PHOTOS_FOR_HOST} → ${levelName(HOST)}`;
+    mProgress.draw(
+      backUp()
+        ? { caption: `↑ ${label('backTo', 'back to')}: ${levelName(HOST)}` }
+        : {
+            caption: `${label('goodPhotos', 'good photos')} ${career.goodPhotos}/${GOOD_PHOTOS_FOR_HOST} → ${levelName(HOST)}`,
+            enabled: false,
+            done: career.progress,
+          },
+    );
+    mQuit.draw({
+      caption: `↩ ${label('quitJob', 'quit: back to watching TV')}`,
+      color: COLORS.dim,
+    });
     const viewers = economy.viewersOf(home);
     const { rank } = ranking();
     const change =

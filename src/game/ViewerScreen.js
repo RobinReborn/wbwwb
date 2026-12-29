@@ -22,7 +22,8 @@ channel you watch. Each broadcast is a picture of the park, with a headline
 in that channel's spin. Under it: change channel, share, subscribe, and a
 big button to decide the media is boring, and get a job.
 
-Clicking the TV watches the next broadcast (a turn).
+Clicking the TV watches the next broadcast (a turn). It goes away while you
+work, and comes back if you quit to watch TV again.
 
 **************************************/
 
@@ -294,7 +295,11 @@ export function ViewerScreen(scene) {
       career.premium || career.wallet >= PREMIUM_PRICE,
       career.premium ? 0x7cff8a : 0xffffff,
     );
-    getJob.draw(`${label('getJob', 'media is boring: get a job at')} ${home.name}`);
+    getJob.draw(
+      career.employer
+        ? `${label('backToWork', 'back to work at')} ${career.employer.name}`
+        : `${label('getJob', 'media is boring: get a job at')} ${home.name}`,
+    );
   };
 
   /* ---------- Changes ---------- */
@@ -302,8 +307,8 @@ export function ViewerScreen(scene) {
   let shownChannel = career.home;
   let gone = false;
   economy.onChange((event) => {
-    if (gone) return;
     if (career.level >= EMPLOYEE) return self.leave();
+    if (gone) self.comeBack();
     if (event === 'career' && career.home !== shownChannel) {
       shownChannel = career.home;
       landed = false;
@@ -325,9 +330,20 @@ export function ViewerScreen(scene) {
     Tween.get(g)
       .to({ alpha: 0 }, _s(0.8), Ease.quadInOut)
       .call(() => {
-        Game.stage.removeChild(g);
-        g.destroy({ children: true });
+        if (gone) g.visible = false;
       });
+  };
+
+  // You quit: back to the TV
+  self.comeBack = () => {
+    if (!gone) return;
+    gone = false;
+    g.visible = true;
+    g.eventMode = 'auto';
+    g.alpha = 0;
+    Tween.get(g).to({ alpha: 1 }, _s(0.5), Ease.quadInOut);
+    landed = false;
+    showBroadcast();
   };
 
   drawButtons();

@@ -17,6 +17,9 @@ You work your way up the news business, in five levels:
              -> Get rich enough and you become an investor.
 5. Investor: you buy control of other networks too, and set their agenda.
 
+You can switch back to any level you've reached (and forward again): quit
+and watch TV for a while, then go back to work. What you own stays yours.
+
 Until you can control something, the network runs itself, like any rival.
 
 **************************************/
@@ -52,6 +55,7 @@ export const INVESTOR_WEALTH = 200; // your own money, to become an investor
 
 export class Career {
   level = VIEWER;
+  reached = VIEWER; // the highest level you've reached
   wallet = STARTING_WALLET;
   goodPhotos = 0;
   premium = false;
@@ -59,6 +63,9 @@ export class Career {
 
   /** The network you watch (as a viewer), work for, or own. */
   home;
+
+  /** The network you got a job at (null until you do). */
+  employer = null;
 
   /** The network your controls act on: your home, or (as an investor) another you control. */
   focus;

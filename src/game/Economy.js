@@ -294,7 +294,8 @@ export class Economy {
     this.career.wallet += amount;
     this.#emit('wallet', amount, null);
     const { career } = this;
-    if (career.level === OWNER && career.wallet >= INVESTOR_WEALTH) this.#promote(INVESTOR);
+    if (career.level === OWNER && career.reached < INVESTOR && career.wallet >= INVESTOR_WEALTH)
+      this.#promote(INVESTOR);
   }
 
   #spend(amount) {
@@ -303,8 +304,10 @@ export class Economy {
   }
 
   #promote(level) {
-    this.career.level = level;
-    this.#emit('career', level, this.career.home);
+    const { career } = this;
+    career.level = level;
+    career.reached = Math.max(career.reached, level);
+    this.#emit('career', level, career.home);
   }
 
   #payWages() {
@@ -354,12 +357,31 @@ export class Economy {
     this.#emit('career', career.level, career.home);
   }
 
-  /** As a viewer: decide the media is boring, and get a job at the channel you watch. */
+  /**
+   * As a viewer: decide the media is boring, and get a job at the channel you
+   * watch (or, if you've had one, go back to work there).
+   */
   getJob() {
     const { career } = this;
     if (career.level !== VIEWER) return;
+    career.employer ??= career.home;
+    career.reached = Math.max(career.reached, EMPLOYEE);
+    this.switchLevel(EMPLOYEE);
+  }
+
+  /** Switch to any level you've reached: back down, or up again. */
+  switchLevel(level) {
+    const { career } = this;
+    if (level === career.level || level < VIEWER || level > career.reached) return false;
+    career.level = level;
     career.premium = false;
-    this.#promote(EMPLOYEE);
+    career.selected = null;
+    // At work, you're at your employer's (as a viewer, you keep watching it, to start with)
+    if (career.employer) career.home = career.employer;
+    career.focus = career.home;
+    this.#invalidate();
+    this.#emit('career', level, career.home);
+    return true;
   }
 
   /** Buy control of a network (as a host: your own; as an investor: any). */
@@ -401,7 +423,8 @@ export class Economy {
   /** Start straight at a level (for the simulator): at owner and up, you control your network. */
   startCareerAt(level) {
     const { career } = this;
-    career.level = level;
+    career.level = career.reached = level;
+    career.employer = career.home;
     if (level >= OWNER) career.controlled.add(career.home);
   }
 
@@ -664,7 +687,12 @@ export class Economy {
     if (watchers <= 0 || !career.takesPhotos) return;
     career.goodPhotos++;
     this.#pay(career.home, career.bonusFor(watchers));
-    if (career.level === EMPLOYEE && career.goodPhotos >= GOOD_PHOTOS_FOR_HOST) this.#promote(HOST);
+    if (
+      career.level === EMPLOYEE &&
+      career.reached < HOST &&
+      career.goodPhotos >= GOOD_PHOTOS_FOR_HOST
+    )
+      this.#promote(HOST);
   }
 
   /** Your network gets paid for the viewers it holds right now. */
