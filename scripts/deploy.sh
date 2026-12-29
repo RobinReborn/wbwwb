@@ -13,13 +13,13 @@
 # Configuration (override via environment variables):
 #   SERVER_HOST   SSH target, as user@host (default: root@167.99.234.31)
 #   SERVER_PATH   where the game's files go (default: /var/www/wbwwb)
-#   SITE_URL      printed at the end (default: https://game.humorforeverybody.com/)
+#   SITE_URL      printed at the end (default: http://167.99.234.31/)
 
 set -euo pipefail
 
 SERVER_HOST="${SERVER_HOST:-root@167.99.234.31}"
 SERVER_PATH="${SERVER_PATH:-/var/www/wbwwb}"
-SITE_URL="${SITE_URL:-https://game.humorforeverybody.com/}"
+SITE_URL="${SITE_URL:-http://167.99.234.31/}"
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
