@@ -9,6 +9,7 @@ import { Hud } from '../game/Hud.js';
 import { ScreenShake } from '../game/ScreenShake.js';
 import { ScreenZoomOut } from '../game/ScreenZoomOut.js';
 import { TV } from '../game/TV.js';
+import { ViewerScreen } from '../game/ViewerScreen.js';
 import { World } from '../game/World.js';
 import { Stage_Start, Stage_Hat } from './Act_I.js';
 
@@ -50,7 +51,8 @@ export function Scene_Game() {
   self.economy = new Economy();
   self.hud = new Hud(self.economy);
 
-  // As a viewer, a click in the park watches the next broadcast: a turn, without a photo
+  // As a viewer, you don't see the park: just a TV (until you get a job).
+  // Clicking it watches the next broadcast: a turn, without a photo.
   let lastWatched = 0;
   self.watchBroadcast = function () {
     const now = performance.now();
@@ -58,6 +60,7 @@ export function Scene_Game() {
     lastWatched = now;
     self.economy.takeTurn();
     self.hud.watched();
+    self.viewer.broadcast();
   };
 
   // Special effects!
@@ -102,6 +105,8 @@ export function Scene_Game() {
   /////////////
   // FADE IN //
   /////////////
+
+  self.viewer = new ViewerScreen(self);
 
   const blackout = makeSprite('blackout');
   Game.stage.addChild(blackout);

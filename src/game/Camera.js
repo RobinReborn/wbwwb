@@ -90,11 +90,8 @@ export function Camera(scene, options) {
       self.y = pos.y;
     },
     press: function () {
-      // As a viewer, you don't take photos: a click watches the next broadcast
-      if (!self.onDuty()) {
-        scene.watchBroadcast?.();
-        return;
-      }
+      // As a viewer, you don't take photos (see ViewerScreen)
+      if (!self.onDuty()) return;
 
       // ONLY ONCE. FREEZE.
       if (self.frozen) return;

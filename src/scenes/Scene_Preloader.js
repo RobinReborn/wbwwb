@@ -74,17 +74,6 @@ export function Scene_Preloader() {
   playingTimeText.y = isPersianEdition ? 345 : 300;
   Game.stage.addChild(playingTimeText);
 
-  // Warning text
-  const warningText = makeText(textStrings['warning'], `25px ${edition.uiFont}`, {
-    fill: '#666666',
-    align: 'center',
-  });
-  warningText.anchor.x = 0.5;
-  warningText.anchor.y = 0.5;
-  warningText.x = bar.x;
-  warningText.y = 422;
-  Game.stage.addChild(warningText);
-
   // Update!
   self.update = function () {
     // RECURSIVE SCREEN

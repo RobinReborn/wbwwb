@@ -45,7 +45,15 @@ const textStrings_EN = {
   levelDoes_owner:
     "spend the network's money, hire hosts (and tell them what to say), take dividends",
   levelDoes_investor: 'buy control of other networks, and set their agenda',
-  hint_viewer: 'click a channel to watch it · click the park to watch the next broadcast',
+  hint_viewer: 'click the TV to watch the next broadcast · change channel · share · subscribe',
+  channel: 'channel',
+  keepWatching: 'click the TV to keep watching ▶',
+  subscribe: 'subscribe',
+  subscribed: 'subscribed',
+  headlineVictim: '{group} UNDER ATTACK',
+  headlineAggressor: 'THE {group} THREAT',
+  headlineBreaking: 'BREAKING NEWS FROM THE PARK',
+  headlineQuiet: 'A QUIET DAY IN THE PARK',
   hint_employee: 'click the park to take a photo · a good photo draws a crowd to the TV',
   hint_host: '◀ ▶ cast groups as aggressor or victim · lean your news left or right',
   hint_owner: "spend your network's money · hire hosts · pay yourself dividends",
@@ -80,6 +88,16 @@ const textStrings_EN = {
   outOf: 'out of',
   perWatcher: 'a watcher',
   clickToWatch: 'click to watch',
+  showManager: 'show manager',
+  next: 'next',
+  lastPhoto: 'last photo',
+  tunedIn: 'tuned in',
+  manager_welcome: 'Welcome to {network}! Get out there and bring me a story people will watch.',
+  manager_great: "That's a story! {n} tuned in. Get me more like that.",
+  manager_okay: '{n} tuned in. Not bad, but find me something juicier.',
+  manager_nothing: 'Nobody tuned in. Catch them doing something interesting!',
+  manager_first: "We're #1 in the ratings. Keep it up.",
+  manager_behind: "We're #{rank} in the ratings: {leader} is beating us.",
 
   // Act 1
   niceHat: 'OOH NICE HAT',
@@ -132,8 +150,6 @@ const textStrings_EN = {
 
   // (bg_preload.png) Preload screen
   playingTime: 'playing time: 5 minutes',
-  warning:
-    'warning: the following program\ncontains scenes of snobbery,\nrudeness & mass murder.\nviewer discretion is advised.',
 
   // (cam-instructions.png) Camera Instructions
   pointAndClick: 'POINT & CLICK',
@@ -228,8 +244,15 @@ const textStrings_DE = {
   levelDoes_owner:
     'das Geld des Senders ausgeben, Moderatoren einstellen (und ihnen sagen, was sie sagen sollen), Dividenden nehmen',
   levelDoes_investor: 'die Kontrolle über andere Sender kaufen und ihre Agenda bestimmen',
-  hint_viewer:
-    'klick auf einen Sender, um ihn zu schauen · klick in den Park für die nächste Sendung',
+  hint_viewer: 'klick auf den Fernseher für die nächste Sendung · umschalten · teilen · abonnieren',
+  channel: 'Sender',
+  keepWatching: 'klick auf den Fernseher, um weiterzuschauen ▶',
+  subscribe: 'abonnieren',
+  subscribed: 'abonniert',
+  headlineVictim: '{group} UNTER BESCHUSS',
+  headlineAggressor: 'DIE {group}-GEFAHR',
+  headlineBreaking: 'EILMELDUNG AUS DEM PARK',
+  headlineQuiet: 'EIN RUHIGER TAG IM PARK',
   hint_employee: 'klick in den Park für ein Foto · ein gutes Foto lockt Leute vor den Fernseher',
   hint_host:
     '◀ ▶ Gruppen als Täter oder Opfer darstellen · deine Nachrichten nach links oder rechts neigen',
@@ -265,6 +288,17 @@ const textStrings_DE = {
   outOf: 'aus',
   perWatcher: 'ein Zuschauer',
   clickToWatch: 'klicken zum Schauen',
+  showManager: 'Sendeleitung',
+  next: 'als Nächstes',
+  lastPhoto: 'letztes Foto',
+  tunedIn: 'haben eingeschaltet',
+  manager_welcome:
+    'Willkommen bei {network}! Raus mit dir und bring mir eine Geschichte, die die Leute sehen wollen.',
+  manager_great: 'Das ist eine Geschichte! {n} haben eingeschaltet. Mehr davon.',
+  manager_okay: '{n} haben eingeschaltet. Nicht schlecht, aber such mir was Saftigeres.',
+  manager_nothing: 'Keiner hat eingeschaltet. Erwisch sie bei etwas Interessantem!',
+  manager_first: 'Wir sind die Nr. 1 bei den Quoten. Weiter so.',
+  manager_behind: 'Wir sind Nr. {rank} bei den Quoten: {leader} schlägt uns.',
 
   // Act 1
   niceHat: 'Oh, h\xFCbscher Hut!',
@@ -317,8 +351,6 @@ const textStrings_DE = {
 
   // (bg_preload.png) Preload screen
   playingTime: 'Spielzeit: 5 Minuten',
-  warning:
-    'Warnung: die folgende Sendung\nenth\xE4lt Darstellungen von Arroganz,\nBeleidigungen & Gewalt.\nund ist nicht f\xFCr Kinder geeignet.',
 
   // (cam-instructions.png) Camera Instructions
   pointAndClick: 'POINT & CLICK', // I'd leave that in English, even for the German translation. /stefan
@@ -414,7 +446,15 @@ const textStrings_FA = {
   levelDoes_host: 'عکس‌ها را به روایت تبدیل کن: قربانی کیست، و به کدام سو می‌رود',
   levelDoes_owner: 'پول شبکه را خرج کن، مجری استخدام کن (و بگو چه بگویند)، سود سهام بردار',
   levelDoes_investor: 'کنترل شبکه‌های دیگر را بخر و دستور کارشان را تعیین کن',
-  hint_viewer: 'روی یک کانال کلیک کن تا تماشا کنی · روی پارک کلیک کن تا پخش بعدی را ببینی',
+  hint_viewer: 'برای پخش بعدی روی تلویزیون کلیک کن · کانال عوض کن · به اشتراک بگذار · مشترک شو',
+  channel: 'کانال',
+  keepWatching: 'برای ادامه تماشا روی تلویزیون کلیک کن ▶',
+  subscribe: 'اشتراک',
+  subscribed: 'مشترک شدی',
+  headlineVictim: '{group} زیر حمله',
+  headlineAggressor: 'خطر {group}',
+  headlineBreaking: 'خبر فوری از پارک',
+  headlineQuiet: 'یک روز آرام در پارک',
   hint_employee: 'روی پارک کلیک کن تا عکس بگیری · عکس خوب جمعیت را جلوی تلویزیون می‌آورد',
   hint_host: '◀ ▶ گروه‌ها را متجاوز یا قربانی نشان بده · اخبارت را به چپ یا راست متمایل کن',
   hint_owner: 'پول شبکه‌ات را خرج کن · مجری استخدام کن · به خودت سود سهام بده',
@@ -449,6 +489,16 @@ const textStrings_FA = {
   outOf: 'از',
   perWatcher: 'هر بیننده',
   clickToWatch: 'کلیک برای تماشا',
+  showManager: 'مدیر برنامه',
+  next: 'بعدی',
+  lastPhoto: 'عکس قبلی',
+  tunedIn: 'نفر تماشا کردند',
+  manager_welcome: 'به {network} خوش آمدی! برو بیرون و داستانی بیاور که مردم تماشا کنند.',
+  manager_great: 'این یک داستان است! {n} نفر تماشا کردند. بیشتر از این بیاور.',
+  manager_okay: '{n} نفر تماشا کردند. بد نیست، ولی چیز داغ‌تری پیدا کن.',
+  manager_nothing: 'هیچ‌کس تماشا نکرد. وقتی کار جالبی می‌کنند غافلگیرشان کن!',
+  manager_first: 'ما در رتبه‌بندی اولیم. همین‌طور ادامه بده.',
+  manager_behind: 'ما در رتبه‌بندی نفر {rank} هستیم: {leader} از ما جلو است.',
 
   // Act 1
   niceHat: '!به به! چه کلاه خفنی',
@@ -499,7 +549,6 @@ const textStrings_FA = {
 
   // (bg_preload.png) Preload screen
   playingTime: '!زمان بازی: حداکثر 5 دقیقه ',
-  warning: '!هشدار! این بازی حاوی صحنه خشونت آمیز هست',
 
   // (cam-instructions.png) Camera Instructions
   pointAndClick: '!کادر ببند و عکس بگیر',
@@ -593,7 +642,15 @@ const textStrings_PT = {
   levelDoes_owner:
     'gastar o dinheiro do canal, contratar apresentadores (e dizer-lhes o que dizer), receber dividendos',
   levelDoes_investor: 'comprar o controlo de outros canais, e definir a sua agenda',
-  hint_viewer: 'clica num canal para o ver · clica no parque para ver a próxima emissão',
+  hint_viewer: 'clica na TV para ver a próxima emissão · muda de canal · partilha · subscreve',
+  channel: 'canal',
+  keepWatching: 'clica na TV para continuar a ver ▶',
+  subscribe: 'subscrever',
+  subscribed: 'subscrito',
+  headlineVictim: '{group} SOB ATAQUE',
+  headlineAggressor: 'A AMEAÇA {group}',
+  headlineBreaking: 'ÚLTIMA HORA NO PARQUE',
+  headlineQuiet: 'UM DIA CALMO NO PARQUE',
   hint_employee: 'clica no parque para tirar uma foto · uma boa foto junta gente à frente da TV',
   hint_host:
     '◀ ▶ mostra grupos como agressores ou vítimas · inclina as notícias para a esquerda ou direita',
@@ -629,6 +686,17 @@ const textStrings_PT = {
   outOf: 'da',
   perWatcher: 'um espectador',
   clickToWatch: 'clica para ver',
+  showManager: 'diretor do programa',
+  next: 'a seguir',
+  lastPhoto: 'última foto',
+  tunedIn: 'sintonizaram',
+  manager_welcome:
+    'Bem-vindo à {network}! Vai lá fora e traz-me uma história que as pessoas queiram ver.',
+  manager_great: 'Isto é uma história! {n} sintonizaram. Quero mais disto.',
+  manager_okay: '{n} sintonizaram. Nada mau, mas arranja-me algo mais suculento.',
+  manager_nothing: 'Ninguém sintonizou. Apanha-os a fazer algo interessante!',
+  manager_first: 'Somos o nº 1 nas audiências. Continua assim.',
+  manager_behind: 'Somos o nº {rank} nas audiências: a {leader} está a ganhar-nos.',
 
   // Act 1
   niceHat: 'OOH CHAPÉU MANEIRO',
@@ -681,8 +749,6 @@ const textStrings_PT = {
 
   // (bg_preload.png) Preload screen
   playingTime: 'tempo de jogo: 5 minutos',
-  warning:
-    'aviso: o seguinte programa\ncontém cenas de esnobismo,\ngrosseria e assassinato em massa.\na discrição ao assistir é aconselhada.',
 
   // (cam-instructions.png) Camera Instructions
   pointAndClick: 'APONTE E CLIQUE',
@@ -775,7 +841,15 @@ const textStrings_PT_BR = {
   levelDoes_owner:
     'gastar o dinheiro do canal, contratar apresentadores (e dizer o que eles falam), receber dividendos',
   levelDoes_investor: 'comprar o controle de outros canais, e definir a pauta deles',
-  hint_viewer: 'clique num canal para assistir · clique no parque para ver a próxima transmissão',
+  hint_viewer: 'clique na TV para ver a próxima transmissão · mude de canal · compartilhe · assine',
+  channel: 'canal',
+  keepWatching: 'clique na TV para continuar assistindo ▶',
+  subscribe: 'assinar',
+  subscribed: 'assinado',
+  headlineVictim: '{group} SOB ATAQUE',
+  headlineAggressor: 'A AMEAÇA {group}',
+  headlineBreaking: 'URGENTE: NOTÍCIAS DO PARQUE',
+  headlineQuiet: 'UM DIA TRANQUILO NO PARQUE',
   hint_employee: 'clique no parque para tirar uma foto · uma boa foto junta gente na frente da TV',
   hint_host:
     '◀ ▶ mostre grupos como agressores ou vítimas · incline o jornal para a esquerda ou direita',
@@ -811,6 +885,17 @@ const textStrings_PT_BR = {
   outOf: 'da',
   perWatcher: 'um espectador',
   clickToWatch: 'clique para assistir',
+  showManager: 'diretor do programa',
+  next: 'próximo',
+  lastPhoto: 'última foto',
+  tunedIn: 'sintonizaram',
+  manager_welcome:
+    'Bem-vindo à {network}! Vá lá fora e me traga uma história que o povo queira assistir.',
+  manager_great: 'Isso sim é uma história! {n} sintonizaram. Quero mais disso.',
+  manager_okay: '{n} sintonizaram. Nada mal, mas me arranje algo mais suculento.',
+  manager_nothing: 'Ninguém sintonizou. Pegue eles fazendo algo interessante!',
+  manager_first: 'Somos o nº 1 na audiência. Continue assim.',
+  manager_behind: 'Somos o nº {rank} na audiência: a {leader} está ganhando da gente.',
 
   //I put that way because portuguese from Brazil (PT_BR) is a little different than portuguese from Portugal (PT_PT)
   // Act 1
@@ -864,8 +949,6 @@ const textStrings_PT_BR = {
 
   // (bg_preload.png) Preload screen
   playingTime: 'tempo de jogo: 5 minutos',
-  warning:
-    'atenção: este programa\ncontém cenas de afrontas,\ngrosseria e assassinatos em massa.\naconselha-se discrição do espectador.',
 
   // (cam-instructions.png) Camera Instructions
   pointAndClick: 'POINT & CLICK', //This term is used here in Brazil, so I didn't translate it
@@ -960,7 +1043,15 @@ const textStrings_ES = {
     'gastar el dinero de la cadena, contratar presentadores (y decirles qué decir), cobrar dividendos',
   levelDoes_investor: 'comprar el control de otras cadenas, y fijar su agenda',
   hint_viewer:
-    'haz clic en un canal para verlo · haz clic en el parque para ver la próxima emisión',
+    'haz clic en la tele para ver la próxima emisión · cambia de canal · comparte · suscríbete',
+  channel: 'canal',
+  keepWatching: 'haz clic en la tele para seguir viendo ▶',
+  subscribe: 'suscribirse',
+  subscribed: 'suscrito',
+  headlineVictim: '{group} BAJO ATAQUE',
+  headlineAggressor: 'LA AMENAZA {group}',
+  headlineBreaking: 'ÚLTIMA HORA DESDE EL PARQUE',
+  headlineQuiet: 'UN DÍA TRANQUILO EN EL PARQUE',
   hint_employee:
     'haz clic en el parque para sacar una foto · una buena foto junta gente frente a la tele',
   hint_host:
@@ -997,6 +1088,17 @@ const textStrings_ES = {
   outOf: 'de',
   perWatcher: 'un espectador',
   clickToWatch: 'clic para verlo',
+  showManager: 'director del programa',
+  next: 'siguiente',
+  lastPhoto: 'última foto',
+  tunedIn: 'sintonizaron',
+  manager_welcome:
+    '¡Bienvenido a {network}! Sal ahí fuera y tráeme una historia que la gente quiera ver.',
+  manager_great: '¡Eso es una historia! {n} sintonizaron. Tráeme más así.',
+  manager_okay: '{n} sintonizaron. No está mal, pero búscame algo más jugoso.',
+  manager_nothing: 'Nadie sintonizó. ¡Píllalos haciendo algo interesante!',
+  manager_first: 'Somos el nº 1 en audiencia. Sigue así.',
+  manager_behind: 'Somos el nº {rank} en audiencia: {leader} nos está ganando.',
 
   // Act 1
   niceHat: 'OOH QUE BUEN SOMBRERO',
@@ -1049,8 +1151,6 @@ const textStrings_ES = {
 
   // (bg_preload.png) Preload screen
   playingTime: 'tiempo jugando: 5 minutos',
-  warning:
-    'advertencia: el siguente programa contiene escenas esnobismo,\nrudeza & asesinato masivo.\ntelevidente tenga discreción.',
 
   // (cam-instructions.png) Camera Instructions
   pointAndClick: 'APUNTA Y CLICK',
@@ -1143,7 +1243,15 @@ const textStrings_ZH_TW = {
   levelDoes_host: '把照片編成故事：誰是受害者，立場偏向哪邊',
   levelDoes_owner: '花電視台的錢、聘請主播（並告訴他們該說什麼）、領股利',
   levelDoes_investor: '買下其他電視台的控制權，並決定它們的議程',
-  hint_viewer: '點選頻道收看 · 點公園收看下一則新聞',
+  hint_viewer: '點電視收看下一則新聞 · 轉台 · 分享 · 訂閱',
+  channel: '頻道',
+  keepWatching: '點電視繼續收看 ▶',
+  subscribe: '訂閱',
+  subscribed: '已訂閱',
+  headlineVictim: '{group}遭受攻擊',
+  headlineAggressor: '{group}威脅',
+  headlineBreaking: '公園快訊',
+  headlineQuiet: '公園平靜的一天',
   hint_employee: '點公園拍照 · 好照片會吸引人群到電視前',
   hint_host: '◀ ▶ 把群體描繪成加害者或受害者 · 讓你的新聞偏左或偏右',
   hint_owner: '花你電視台的錢 · 聘請主播 · 給自己發股利',
@@ -1178,6 +1286,16 @@ const textStrings_ZH_TW = {
   outOf: '取自',
   perWatcher: '每位觀眾',
   clickToWatch: '點選收看',
+  showManager: '節目經理',
+  next: '下一階',
+  lastPhoto: '上一張照片',
+  tunedIn: '人收看',
+  manager_welcome: '歡迎來到{network}！出去給我拍個大家想看的故事。',
+  manager_great: '這才叫新聞！{n}人收看。再來多一點。',
+  manager_okay: '{n}人收看。還不錯，但給我找更勁爆的。',
+  manager_nothing: '沒人收看。去拍他們做有趣的事！',
+  manager_first: '我們收視率第一。繼續保持。',
+  manager_behind: '我們收視率排第{rank}：{leader}贏過我們。',
 
   // Act 1
   niceHat: '嗯哼 很棒的帽子',
@@ -1230,7 +1348,6 @@ const textStrings_ZH_TW = {
 
   // (bg_preload.png) Preload screen
   playingTime: '遊戲時間約 5 分鐘',
-  warning: '警告: 這個遊戲包含了\n勢利、粗魯、暴力血腥的場景,\n請遊戲者慎重斟酌體驗',
 
   // (cam-instructions.png) Camera Instructions
   pointAndClick: '對準 & 點擊',
@@ -1322,7 +1439,15 @@ const textStrings_TR = {
   levelDoes_host: 'fotoğrafları bir anlatıya dönüştür: kurbanlar kim, ve hangi yöne eğiliyor',
   levelDoes_owner: 'kanalın parasını harca, sunucu işe al (ve ne diyeceklerini söyle), temettü al',
   levelDoes_investor: 'diğer kanalların kontrolünü satın al, ve gündemlerini belirle',
-  hint_viewer: 'izlemek için bir kanala tıkla · sonraki yayını izlemek için parka tıkla',
+  hint_viewer: 'sonraki yayın için televizyona tıkla · kanal değiştir · paylaş · abone ol',
+  channel: 'kanal',
+  keepWatching: 'izlemeye devam etmek için televizyona tıkla ▶',
+  subscribe: 'abone ol',
+  subscribed: 'abone oldun',
+  headlineVictim: '{group} SALDIRI ALTINDA',
+  headlineAggressor: '{group} TEHDİDİ',
+  headlineBreaking: 'PARKTAN SON DAKİKA',
+  headlineQuiet: 'PARKTA SAKİN BİR GÜN',
   hint_employee:
     'fotoğraf çekmek için parka tıkla · iyi bir fotoğraf televizyonun önüne kalabalık toplar',
   hint_host: '◀ ▶ grupları saldırgan ya da kurban olarak göster · haberlerini sola ya da sağa eğ',
@@ -1358,6 +1483,17 @@ const textStrings_TR = {
   outOf: 'kaynak:',
   perWatcher: 'izleyici başına',
   clickToWatch: 'izlemek için tıkla',
+  showManager: 'program yöneticisi',
+  next: 'sıradaki',
+  lastPhoto: 'son fotoğraf',
+  tunedIn: 'kişi izledi',
+  manager_welcome:
+    '{network} kanalına hoş geldin! Çık dışarı ve bana insanların izleyeceği bir haber getir.',
+  manager_great: 'İşte haber bu! {n} kişi izledi. Bundan daha fazla getir.',
+  manager_okay: '{n} kişi izledi. Fena değil, ama bana daha sansasyonel bir şey bul.',
+  manager_nothing: 'Kimse izlemedi. Onları ilginç bir şey yaparken yakala!',
+  manager_first: 'Reytinglerde 1 numarayız. Böyle devam.',
+  manager_behind: 'Reytinglerde {rank}. sıradayız: {leader} bizi geçiyor.',
 
   // Act 1
   niceHat: 'VAY! NE GÜZEL ŞAPKA!',
@@ -1410,8 +1546,6 @@ const textStrings_TR = {
 
   // (bg_preload.png) Preload screen
   playingTime: 'oyun süresi: 5 dakika',
-  warning:
-    'uyarı: bu program\nkibirlilik, kabalık ve toplu cinayet\nsahneleri içerir.\nizleyici takdiri tavsiye edilir.',
 
   // (cam-instructions.png) Camera Instructions
   pointAndClick: 'İŞARET ET & TIKLA',

@@ -8,6 +8,8 @@ in three columns:
 - every network's slice of the viewers (and how it casts each group), then
   how the news, all told, casts each group,
 - the country: its population, what it believes, and your network's slant.
+As an employee, though, you don't see any of that: just your show manager's
+feedback on your photos (see the manager panel, below).
 A line along the bottom describes whatever's under the mouse, and pop-ups
 show changes as they happen.
 
@@ -42,8 +44,6 @@ import {
   INVESTOR_WEALTH,
   LEVELS,
   OWNER,
-  PREMIUM_PRICE,
-  SHARE_BUZZ,
   VIEWER,
 } from './Career.js';
 
@@ -103,7 +103,7 @@ const INFO_Y = 150;
 
 // English fallbacks for the longer texts (see textStrings.js)
 const HINTS = {
-  viewer: 'click a channel to watch it · click the park to watch the next broadcast',
+  viewer: 'click the TV to watch the next broadcast · change channel · share · subscribe',
   employee: 'click the park to take a photo · a good photo draws a crowd to the TV',
   host: '◀ ▶ cast groups as aggressor or victim · lean your news left or right',
   owner: "spend your network's money · hire hosts · pay yourself dividends",
@@ -151,9 +151,13 @@ export function Hud(economy) {
   const self = this;
   const { career } = economy;
 
+  // Everything (g), or, as an employee, just the show manager's feedback (manager)
+  const root = new Container();
   const g = new Container();
-  self.graphics = g;
-  Game.hudStage.addChild(g);
+  const manager = new Container();
+  root.addChild(g, manager);
+  self.graphics = root;
+  Game.hudStage.addChild(root);
 
   const font = (size) => `${size}px ${edition.uiFont}`;
   const text = (size, fill, x, y, anchorX = 0) => {
@@ -564,27 +568,7 @@ export function Hud(economy) {
 
   // What else your level lets you do: up to two buttons, or a line about your pay
   const actionsNow = () => {
-    const home = career.home;
-    if (career.level === VIEWER)
-      return [
-        {
-          caption: `↗ ${label('share', 'share')} +${SHARE_BUZZ} ${label('buzz', 'buzz')}`,
-          enabled: !career.sharedThisTurn,
-          press: () => economy.share(),
-          describe: () => ({
-            message: `${label('share', 'share')} ${home.name}: +${SHARE_BUZZ} ${label('buzz', 'buzz')} (${label('onceATurn', 'once a turn')})`,
-          }),
-        },
-        {
-          caption: `${career.premium ? '★ ' : ''}${label('premium', 'premium')} ${perTurn(PREMIUM_PRICE)}`,
-          enabled: career.premium || career.wallet >= PREMIUM_PRICE,
-          color: career.premium ? COLORS.gain : COLORS.text,
-          press: () => economy.setPremium(!career.premium),
-          describe: () => ({
-            message: `${label('premium', 'premium')} ${home.name}, ${perTurn(PREMIUM_PRICE)} · ${label('premiumInfo', PREMIUM_INFO)}`,
-          }),
-        },
-      ];
+    // (a viewer shares & subscribes on the TV, see ViewerScreen)
     if (career.level >= OWNER) {
       const network = economy.player;
       return [
@@ -865,7 +849,144 @@ export function Hud(economy) {
 
   /* ---------- Drawing & changes ---------- */
 
+  /* ---------- As an employee: your show manager ---------- */
+
+  // You, on the left: your level, money, where you work, your pay & progress
+  const mText = (size, fill, x, y, anchorX = 0) => {
+    const t = makeText('', font(size), { fill });
+    t.x = x;
+    t.y = y;
+    t.anchor.x = anchorX;
+    manager.addChild(t);
+    return t;
+  };
+  const mLevel = mText(12, COLORS.dim, YOU_X, 6);
+  const mWallet = mText(28, COLORS.text, YOU_X, 24);
+  const mWhere = mText(14, COLORS.text, YOU_X, 62);
+  const mPay = mText(12, COLORS.dim, YOU_X, 84);
+  const mProgress = new Graphics();
+  manager.addChild(mProgress);
+  const mProgressText = mText(12, COLORS.text, YOU_X + YOU_WIDTH / 2, 114, 0.5);
+  mProgressText.anchor.y = 0.5;
+
+  // The manager: a peep with a headset, and a speech bubble
+  const MANAGER_X = ROWS_X + 34;
+  const face = new Graphics();
+  face.circle(MANAGER_X, 58, 30).fill({ color: 0xffffff }).stroke({ color: 0x000000, width: 3 });
+  face.circle(MANAGER_X - 10, 54, 3.5).fill({ color: 0x000000 });
+  face.circle(MANAGER_X + 10, 54, 3.5).fill({ color: 0x000000 });
+  face.rect(MANAGER_X - 9, 71, 18, 3).fill({ color: 0x000000 }); // mouth
+  // A headset (drawn on its own, so its strokes don't join the face's)
+  const headset = new Graphics();
+  headset
+    .arc(MANAGER_X, 58, 36, Math.PI * 1.1, Math.PI * 1.9)
+    .stroke({ color: 0x555555, width: 4 });
+  headset.circle(MANAGER_X - 34, 66, 6).fill({ color: 0x555555 });
+  manager.addChild(headset);
+  manager.addChild(face);
+  const managerName = mText(12, COLORS.dim, MANAGER_X, 98, 0.5);
+  managerName.text = label('showManager', 'show manager');
+
+  const BUBBLE_X = MANAGER_X + 56;
+  const BUBBLE_WIDTH = Game.width - BUBBLE_X - 70;
+  const bubble = new Graphics();
+  bubble
+    .roundRect(BUBBLE_X, 14, BUBBLE_WIDTH, 84, 14)
+    .fill({ color: 0xffffff })
+    .poly([BUBBLE_X + 2, 44, BUBBLE_X - 16, 58, BUBBLE_X + 2, 62])
+    .fill({ color: 0xffffff });
+  manager.addChild(bubble);
+  const said = makeText('', font(17), {
+    fill: '#222222',
+    wordWrap: true,
+    wordWrapWidth: BUBBLE_WIDTH - 32,
+    lineHeight: 23,
+  });
+  said.x = BUBBLE_X + 16;
+  said.y = 56;
+  said.anchor.y = 0.5;
+  manager.addChild(said);
+  // The numbers behind it: your last photo, and the show's ratings
+  const ratingsText = mText(13, COLORS.dim, BUBBLE_X, 110);
+
+  const MANAGER_SAYS = {
+    welcome: 'Welcome to {network}! Get out there and bring me a story people will watch.',
+    great: "That's a story! {n} tuned in. Get me more like that.",
+    okay: '{n} tuned in. Not bad, but find me something juicier.',
+    nothing: 'Nobody tuned in. Catch them doing something interesting!',
+    first: "We're #1 in the ratings. Keep it up.",
+    behind: "We're #{rank} in the ratings: {leader} is beating us.",
+  };
+  const says = (key, values = {}) =>
+    Object.entries(values).reduce(
+      (line, [name, value]) => line.replace(`{${name}}`, value),
+      label(`manager_${key}`, MANAGER_SAYS[key]),
+    );
+  const ranking = () => {
+    const home = career.home;
+    const ranked = [...economy.networks].sort(
+      (a, b) => economy.viewersOf(b) - economy.viewersOf(a),
+    );
+    return { rank: ranked.indexOf(home) + 1, leader: ranked[0] };
+  };
+  let lastViewers = null;
+  let lastWatchers = null;
+  const speak = (watchers) => {
+    const home = career.home;
+    if (watchers === null) {
+      said.text = says('welcome', { network: home.name });
+    } else {
+      const feedback = watchers >= 4 ? 'great' : watchers > 0 ? 'okay' : 'nothing';
+      const { rank, leader } = ranking();
+      said.text = `${says(feedback, { n: watchers })} ${
+        rank === 1 ? says('first') : says('behind', { rank, leader: leader.name })
+      }`;
+    }
+    for (let size = 17; size >= 12; size--) {
+      said.style.fontSize = size;
+      said.style.lineHeight = size + 6;
+      if (said.height <= 76) break;
+    }
+    said.scale.set(1.04);
+    Tween.get(said.scale).to({ x: 1, y: 1 }, _s(0.25), Ease.quadOut);
+  };
+  const drawManager = () => {
+    const home = career.home;
+    mLevel.text = `${levelName(EMPLOYEE)} · ${levelName(HOST)} ${label('next', 'next')}`;
+    mWallet.text = formatMoney(career.wallet);
+    mWhere.text = `${label('worksAt', 'at')} ${home.name}`;
+    mWhere.style.fill = hex(home.color);
+    mPay.text = `${label('wage', 'wage')} ${perTurn(EMPLOYEE_WAGE)} · +${formatMoney(GOOD_PHOTO_BONUS)} ${label('perGoodPhoto', 'a good photo')}`;
+    mProgress.clear();
+    mProgress.roundRect(YOU_X, 104, YOU_WIDTH, 20, 5).fill({ color: 0xffffff, alpha: 0.1 });
+    if (career.progress > 0)
+      mProgress
+        .roundRect(YOU_X, 104, Math.max(10, YOU_WIDTH * career.progress), 20, 5)
+        .fill({ color: VICTIM_COLOR, alpha: 0.3 });
+    mProgressText.text = `${label('goodPhotos', 'good photos')} ${career.goodPhotos}/${GOOD_PHOTOS_FOR_HOST} → ${levelName(HOST)}`;
+    const viewers = economy.viewersOf(home);
+    const { rank } = ranking();
+    const change =
+      lastViewers === null || Math.abs(viewers - lastViewers) < 5e4
+        ? ''
+        : ` (${viewers > lastViewers ? '▲' : '▼'}${formatMillions(Math.abs(viewers - lastViewers))})`;
+    ratingsText.text =
+      (lastWatchers === null
+        ? ''
+        : `${label('lastPhoto', 'last photo')}: ${lastWatchers} ${label('tunedIn', 'tuned in')} · `) +
+      `${home.name}: ${formatMillions(viewers)} ${label('viewers', 'viewers')}${change} · #${rank} / ${economy.networks.length}`;
+  };
+  speak(null);
+
   function redraw() {
+    const managed = career.level === EMPLOYEE;
+    g.visible = !managed;
+    manager.visible = managed;
+    if (managed) {
+      drawManager();
+      drawInfo();
+      return;
+    }
     drawLadder();
     walletText.text = formatMoney(career.wallet);
     walletText.style.fill = career.wallet < 0 ? COLORS.loss : COLORS.text;
@@ -888,7 +1009,20 @@ export function Hud(economy) {
   let shownLevel = career.level;
 
   economy.onChange((event, amount, network) => {
+    if (event === 'broadcast') {
+      // Your show manager's verdict on your photo
+      lastWatchers = amount;
+      speak(amount);
+      redraw();
+      lastViewers = economy.viewersOf(career.home);
+      return;
+    }
+    if (event === 'career' && amount === EMPLOYEE) {
+      speak(null);
+      lastViewers = economy.viewersOf(career.home);
+    }
     redraw();
+    if (career.level === EMPLOYEE) return; // (no pop-ups behind the manager)
     if (event === 'wallet') {
       if (Math.abs(amount) < 0.005) return;
       const gain = amount > 0;
@@ -952,8 +1086,8 @@ export function Hud(economy) {
   self.fadeOut = () => {
     if (hidden) return;
     hidden = true;
-    g.eventMode = 'none'; // (no more investing, recasting or leaning)
-    Tween.get(g).to({ alpha: 0 }, _s(2), Ease.quadInOut);
+    root.eventMode = 'none'; // (no more investing, recasting or leaning)
+    Tween.get(root).to({ alpha: 0 }, _s(2), Ease.quadInOut);
   };
 
   redraw();

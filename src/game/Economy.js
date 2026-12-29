@@ -174,7 +174,8 @@ export class Economy {
    * 'engagement', 'quality' & 'hosts' (amount: the new level), 'slant' (amount: -1 left or +1 right),
    * 'framing' (amount: the group recast), 'ideas' (beliefs & portrayals moved),
    * 'stock' (amount: the share price's move, as a fraction),
-   * 'wallet' (amount: the change in your own money), 'career' (amount: your level)
+   * 'wallet' (amount: the change in your own money), 'career' (amount: your level),
+   * 'broadcast' (amount: how many peeps your photo drew to the TV; network: yours)
    * and 'control' (amount: the price; network: the network you bought).
    */
   #listeners = new Set();
@@ -659,6 +660,7 @@ export class Economy {
   addBuzz(watchers) {
     const { career } = this;
     this.#addBuzz(career.home, watchers);
+    if (career.takesPhotos) this.#emit('broadcast', watchers, career.home);
     if (watchers <= 0 || !career.takesPhotos) return;
     career.goodPhotos++;
     this.#pay(career.home, career.bonusFor(watchers));
